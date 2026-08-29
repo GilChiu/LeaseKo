@@ -4,6 +4,7 @@ import { PrismaDashboardRepository } from './infrastructure/repositories/prisma-
 import { GetOccupancyMetricsUseCase } from './application/use-cases/get-occupancy-metrics.use-case';
 import { GetRevenueMetricsUseCase } from './application/use-cases/get-revenue-metrics.use-case';
 import { GetDashboardSummaryUseCase } from './application/use-cases/get-dashboard-summary.use-case';
+import { GetExecutiveDashboardUseCase } from './application/use-cases/get-executive-dashboard.use-case';
 import { DashboardController } from './presentation/dashboard.controller';
 
 @Module({
@@ -16,6 +17,8 @@ import { DashboardController } from './presentation/dashboard.controller';
     GetOccupancyMetricsUseCase,
     GetRevenueMetricsUseCase,
     GetDashboardSummaryUseCase,
+    GetExecutiveDashboardUseCase,
   ],
+  exports: [DASHBOARD_REPOSITORY],
 })
 export class DashboardModule {}

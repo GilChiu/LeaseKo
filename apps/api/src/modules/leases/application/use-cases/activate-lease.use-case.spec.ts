@@ -59,7 +59,8 @@ describe('ActivateLeaseUseCase', () => {
     hasActiveLeaseForUnit: jest.fn(),
     findActiveByTenant: jest.fn(),
     findActiveByTenantContact: jest.fn(),
-  };
+    findActiveByUnit: jest.fn(),
+    findActiveExpiringBefore: jest.fn(),  };
 
   let useCase: ActivateLeaseUseCase;
 

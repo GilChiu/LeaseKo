@@ -5,8 +5,11 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -17,6 +20,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -30,14 +34,21 @@ import { ListInvoicesQueryDto } from '../../invoices/presentation/dto/list-invoi
 import { PaginatedInvoicesResponseDto } from '../../invoices/presentation/dto/paginated-invoices-response.dto';
 import { PaginatedPaymentsResponseDto } from '../../payments/presentation/dto/paginated-payments-response.dto';
 import { MaintenanceRequestResponseDto } from '../../maintenance/presentation/dto/maintenance-request-response.dto';
+import { PaginatedDocumentsResponseDto } from '../../documents/presentation/dto/paginated-documents-response.dto';
 import { GetTenantLeaseUseCase } from '../application/use-cases/get-tenant-lease.use-case';
 import { ListTenantInvoicesUseCase } from '../application/use-cases/list-tenant-invoices.use-case';
 import { ListTenantPaymentsUseCase } from '../application/use-cases/list-tenant-payments.use-case';
 import { SubmitTenantMaintenanceRequestUseCase } from '../application/use-cases/submit-tenant-maintenance-request.use-case';
 import { GetTenantDashboardUseCase } from '../application/use-cases/get-tenant-dashboard.use-case';
+import { ListTenantDocumentsUseCase } from '../application/use-cases/list-tenant-documents.use-case';
+import { DownloadTenantDocumentUseCase } from '../application/use-cases/download-tenant-document.use-case';
+import { ListTenantNotificationsUseCase } from '../application/use-cases/list-tenant-notifications.use-case';
 import { ListTenantPaymentsQueryDto } from './dto/list-tenant-payments-query.dto';
 import { SubmitMaintenanceRequestDto } from './dto/submit-maintenance-request.dto';
 import { TenantDashboardResponseDto } from './dto/tenant-dashboard-response.dto';
+import { ListDocumentsQueryDto } from '../../documents/presentation/dto/list-documents-query.dto';
+import { PaginatedNotificationsResponseDto } from '../../notifications/presentation/dto/paginated-notifications-response.dto';
+import { ListNotificationsQueryDto } from '../../notifications/presentation/dto/list-notifications-query.dto';
 
 /**
  * TenantResourcesController — renter-facing read/write endpoints for the tenant
@@ -55,6 +66,9 @@ export class TenantResourcesController {
     private readonly listTenantPayments: ListTenantPaymentsUseCase,
     private readonly submitMaintenanceRequest: SubmitTenantMaintenanceRequestUseCase,
     private readonly getTenantDashboard: GetTenantDashboardUseCase,
+    private readonly listTenantDocuments: ListTenantDocumentsUseCase,
+    private readonly downloadTenantDocument: DownloadTenantDocumentUseCase,
+    private readonly listTenantNotifications: ListTenantNotificationsUseCase,
   ) {}
 
   /**
@@ -270,5 +284,123 @@ export class TenantResourcesController {
       tenantContactId,
     });
     return TenantDashboardResponseDto.fromDomain(summary);
+  }
+
+  @Get('documents')
+  @HttpCode(HttpStatus.OK)
+  @TenantPortal()
+  @ApiOperation({ summary: "List documents for the renter's own leases" })
+  @ApiOkResponse({
+    description: 'Paginated document list.',
+    type: PaginatedDocumentsResponseDto,
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 20, max: 100)' })
+  @ApiUnauthorizedResponse({
+    type: ErrorResponseDto,
+    description: 'Missing or invalid Bearer token.',
+  })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Not an active tenant portal account.',
+  })
+  @ApiInternalServerErrorResponse({
+    type: ErrorResponseDto,
+    description: 'Unexpected server error.',
+  })
+  async documents(
+    @CurrentUser() user: IRequestContext,
+    @Query() query: ListDocumentsQueryDto,
+  ): Promise<PaginatedDocumentsResponseDto> {
+    const { tenantId, tenantContactId } = this.resolveRenter(user);
+    const result = await this.listTenantDocuments.execute({
+      tenantId,
+      tenantContactId,
+      page: query.page,
+      limit: query.limit,
+    });
+    return PaginatedDocumentsResponseDto.fromDomain(
+      result,
+      query.page,
+      query.limit,
+    );
+  }
+
+  @Get('documents/:id/download')
+  @HttpCode(HttpStatus.OK)
+  @TenantPortal()
+  @ApiOperation({ summary: "Download one of the renter's lease documents" })
+  @ApiParam({ name: 'id', description: 'Document UUID' })
+  @ApiOkResponse({ description: 'The document file stream.' })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'Document not found or not accessible.',
+  })
+  @ApiUnauthorizedResponse({
+    type: ErrorResponseDto,
+    description: 'Missing or invalid Bearer token.',
+  })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Not an active tenant portal account.',
+  })
+  @ApiInternalServerErrorResponse({
+    type: ErrorResponseDto,
+    description: 'Unexpected server error.',
+  })
+  async downloadDocument(
+    @CurrentUser() user: IRequestContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<StreamableFile> {
+    const { tenantId, tenantContactId } = this.resolveRenter(user);
+    const { document, buffer } = await this.downloadTenantDocument.execute({
+      id,
+      tenantId,
+      tenantContactId,
+    });
+    return new StreamableFile(buffer, {
+      type: document.mimeType,
+      disposition: `attachment; filename="${document.fileName}"`,
+    });
+  }
+
+  @Get('notifications')
+  @HttpCode(HttpStatus.OK)
+  @TenantPortal()
+  @ApiOperation({ summary: "List the renter's own notification history" })
+  @ApiOkResponse({
+    description: 'Paginated notification list.',
+    type: PaginatedNotificationsResponseDto,
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number (default: 1)' })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page (default: 20, max: 100)' })
+  @ApiUnauthorizedResponse({
+    type: ErrorResponseDto,
+    description: 'Missing or invalid Bearer token.',
+  })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Not an active tenant portal account.',
+  })
+  @ApiInternalServerErrorResponse({
+    type: ErrorResponseDto,
+    description: 'Unexpected server error.',
+  })
+  async notifications(
+    @CurrentUser() user: IRequestContext,
+    @Query() query: ListNotificationsQueryDto,
+  ): Promise<PaginatedNotificationsResponseDto> {
+    const { tenantId, tenantContactId } = this.resolveRenter(user);
+    const result = await this.listTenantNotifications.execute({
+      tenantId,
+      tenantContactId,
+      page: query.page,
+      limit: query.limit,
+    });
+    return PaginatedNotificationsResponseDto.fromDomain(
+      result,
+      query.page,
+      query.limit,
+    );
   }
 }

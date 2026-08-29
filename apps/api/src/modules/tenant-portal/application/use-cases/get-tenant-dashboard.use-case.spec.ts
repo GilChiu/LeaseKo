@@ -64,7 +64,8 @@ describe('GetTenantDashboardUseCase', () => {
     hasActiveLeaseForUnit: jest.fn(),
     findActiveByTenant: jest.fn(),
     findActiveByTenantContact: jest.fn(),
-  };
+    findActiveByUnit: jest.fn(),
+    findActiveExpiringBefore: jest.fn(),  };
   const invoiceRepo: InvoiceRepository = {
     create: jest.fn(),
     findPagedByTenant: jest.fn(),
@@ -72,7 +73,7 @@ describe('GetTenantDashboardUseCase', () => {
     sumOutstandingByTenantContact: jest.fn(),
     findById: jest.fn(),
     existsByLeaseAndMonth: jest.fn(),
-    updateStatus: jest.fn(),
+    findPendingDueBefore: jest.fn(),    updateStatus: jest.fn(),
   };
   const paymentRepo: PaymentRepository = {
     create: jest.fn(),
@@ -161,6 +162,52 @@ describe('GetTenantDashboardUseCase', () => {
     expect(result.recentMaintenance).toEqual([]);
     expect(maintenanceRepo.countActiveByUnit).not.toHaveBeenCalled();
     expect(maintenanceRepo.findRecentByUnit).not.toHaveBeenCalled();
+  });
+
+  describe('cross-tenant isolation', () => {
+    it('forwards the caller tenant + contact to every composed query', async () => {
+      (leaseRepo.findActiveByTenantContact as jest.Mock).mockResolvedValue(
+        activeLease,
+      );
+      (
+        invoiceRepo.sumOutstandingByTenantContact as jest.Mock
+      ).mockResolvedValue(25000);
+      (paymentRepo.findPagedByTenantContact as jest.Mock).mockResolvedValue({
+        items: [payment],
+        total: 1,
+      });
+      (maintenanceRepo.countActiveByUnit as jest.Mock).mockResolvedValue(1);
+      (maintenanceRepo.findRecentByUnit as jest.Mock).mockResolvedValue([
+        maintenance,
+      ]);
+
+      await useCase.execute({
+        tenantId: 'tenant_A',
+        tenantContactId: 'contact_001',
+      });
+
+      // Lease, balance, and payments are all keyed by the verified caller
+      // identity — a renter can never see another contact's data.
+      expect(leaseRepo.findActiveByTenantContact).toHaveBeenCalledWith(
+        'tenant_A',
+        'contact_001',
+      );
+      expect(invoiceRepo.sumOutstandingByTenantContact).toHaveBeenCalledWith(
+        'tenant_A',
+        'contact_001',
+      );
+      const [payTenantId, payContactId] = (
+        paymentRepo.findPagedByTenantContact as jest.Mock
+      ).mock.calls[0];
+      expect(payTenantId).toBe('tenant_A');
+      expect(payContactId).toBe('contact_001');
+      // Maintenance is scoped by the caller tenant + the unit resolved from
+      // that renter's own active lease — never a foreign tenant.
+      expect(maintenanceRepo.countActiveByUnit).toHaveBeenCalledWith(
+        'tenant_A',
+        'unit_001',
+      );
+    });
   });
 
   it('propagates repository errors', async () => {

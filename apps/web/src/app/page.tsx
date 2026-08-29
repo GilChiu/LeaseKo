@@ -32,6 +32,12 @@ export default function HomePage() {
               Go to Dashboard
             </Link>
           </SignedIn>
+          <Link
+            href="/portal/login"
+            className="inline-flex items-center justify-center rounded-md border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            Tenant Portal
+          </Link>
           <a
             href="http://localhost:3001/api/docs"
             target="_blank"

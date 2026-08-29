@@ -40,6 +40,9 @@ Thumbs.db
 # Test coverage
 coverage/
 
+# Local file storage (lease documents — local-disk storage driver)
+apps/api/storage/
+
 # Test-specific env file (local only — do not commit)
 apps/api/.env.test
 

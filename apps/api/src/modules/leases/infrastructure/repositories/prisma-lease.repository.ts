@@ -189,6 +189,34 @@ export class PrismaLeaseRepository implements LeaseRepository {
     return count > 0;
   }
 
+  async findActiveByUnit(
+    tenantId: string,
+    unitId: string,
+  ): Promise<Lease | null> {
+    const record = await this.prisma.lease.findFirst({
+      where: {
+        ...tenantFilter(tenantId),
+        unitId,
+        status: 'ACTIVE',
+        deletedAt: null,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return record ? this.toEntity(record) : null;
+  }
+
+  async findActiveExpiringBefore(before: Date): Promise<Lease[]> {
+    const records = await this.prisma.lease.findMany({
+      where: {
+        status: 'ACTIVE',
+        deletedAt: null,
+        endDate: { lte: before },
+      },
+      orderBy: { endDate: 'asc' },
+    });
+    return records.map((r) => this.toEntity(r));
+  }
+
   private toEntity(record: PrismaLease): Lease {
     return {
       id: record.id,

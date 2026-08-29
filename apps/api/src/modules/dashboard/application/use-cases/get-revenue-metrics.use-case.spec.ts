@@ -20,7 +20,12 @@ describe('GetRevenueMetricsUseCase', () => {
   const mockRepo: DashboardRepository = {
     getOccupancyCounts: jest.fn(),
     getRevenueAmounts: jest.fn(),
-  };
+    getMaintenanceMetrics: jest.fn(),
+    getPaymentsByMethod: jest.fn(),
+    getOccupiedUnitCountForWindow: jest.fn(),
+    getOccupancyByProperty: jest.fn(),
+    listInvoicesForReport: jest.fn(),
+    listMaintenanceForReport: jest.fn(),  };
 
   let useCase: GetRevenueMetricsUseCase;
 

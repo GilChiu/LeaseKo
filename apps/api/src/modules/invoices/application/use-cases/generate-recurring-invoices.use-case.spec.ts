@@ -63,7 +63,7 @@ describe('GenerateRecurringInvoicesUseCase', () => {
     findPagedByTenant: jest.fn(),
     findById: jest.fn(),
     existsByLeaseAndMonth: jest.fn(),
-    findPagedByTenantContact: jest.fn(),
+    findPendingDueBefore: jest.fn(),    findPagedByTenantContact: jest.fn(),
     sumOutstandingByTenantContact: jest.fn(),
     updateStatus: jest.fn(),
   };
@@ -78,7 +78,8 @@ describe('GenerateRecurringInvoicesUseCase', () => {
     hasActiveLeaseForUnit: jest.fn(),
     findActiveByTenant: jest.fn(),
     findActiveByTenantContact: jest.fn(),
-  };
+    findActiveByUnit: jest.fn(),
+    findActiveExpiringBefore: jest.fn(),  };
 
   let useCase: GenerateRecurringInvoicesUseCase;
 

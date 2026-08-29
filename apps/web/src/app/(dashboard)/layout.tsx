@@ -22,6 +22,7 @@ export default function DashboardLayout({
           <NavLink href="/invoices">Invoices</NavLink>
           <NavLink href="/payments">Payments</NavLink>
           <NavLink href="/maintenance">Maintenance</NavLink>
+          <NavLink href="/reports">Reports</NavLink>
         </nav>
       </aside>
 

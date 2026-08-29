@@ -37,6 +37,20 @@ async function bootstrap(): Promise<void> {
       .addTag("Payments", "Record payments and view payment history")
       .addTag("Maintenance", "Create, list, and update maintenance requests")
       .addTag("Dashboard", "Occupancy, revenue, and summary analytics")
+      .addTag(
+        "Tenant Portal",
+        "Renter-facing endpoints: lease, invoices, payments, maintenance, documents, notifications, and dashboard",
+      )
+      .addTag(
+        "Tenant Invitations",
+        "Landlord endpoints to invite, list, and revoke tenant-portal accounts",
+      )
+      .addTag("Documents", "Lease document upload, download, and deletion")
+      .addTag(
+        "Notifications",
+        "Notification history and automated invoice/lease/maintenance reminders",
+      )
+      .addTag("Reports", "Downloadable CSV and PDF report exports")
       .build();
     const document = SwaggerModule.createDocument(app, config, {
       ignoreGlobalPrefix: true,

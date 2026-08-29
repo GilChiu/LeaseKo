@@ -195,3 +195,68 @@ export interface DashboardSummary {
   occupancy: OccupancyMetrics;
   revenue: RevenueMetrics;
 }
+
+export interface RevenueTrendPoint {
+  year: number;
+  month: number;
+  billed: number;
+  collected: number;
+  occupancyPercentage: number;
+}
+
+export interface MaintenanceMetrics {
+  byStatus: Record<string, number>;
+  byPriority: Record<string, number>;
+  totalActive: number;
+}
+
+export interface PaymentMethodAmount {
+  method: string;
+  amount: number;
+}
+
+export interface ExecutiveDashboard {
+  occupancy: OccupancyMetrics;
+  revenue: RevenueMetrics;
+  trends: RevenueTrendPoint[];
+  maintenance: MaintenanceMetrics;
+  paymentsByMethod: PaymentMethodAmount[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tenant portal (renter-facing)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Document {
+  id: string;
+  tenantId: string;
+  leaseId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PagedDocuments {
+  items: Document[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface TenantDashboard {
+  currentLease: Lease | null;
+  outstandingBalance: number;
+  recentPayments: Payment[];
+  openMaintenanceCount: number;
+  recentMaintenance: MaintenanceRequest[];
+}
+
+export interface TenantPortalContext {
+  id: string;
+  tenantId: string;
+  tenantContactId: string;
+  email: string;
+}

@@ -12,4 +12,8 @@ export const validationSchema = Joi.object({
   CLERK_JWKS_URL: Joi.string().uri().optional().allow(""), // auto-derived from CLERK_SECRET_KEY; override only for private networks
   CLERK_ISSUER: Joi.string().optional().allow(""), // for multi-domain JWT validation
   CLERK_AUDIENCE: Joi.string().optional().allow(""), // for audience-restricted JWT validation
+  STORAGE_DRIVER: Joi.string().valid("local", "s3").default("local"),
+  STORAGE_LOCAL_DIR: Joi.string().default("./storage"), // local-disk driver root
+  EMAIL_DRIVER: Joi.string().valid("log", "smtp").default("log"),
+  EMAIL_FROM: Joi.string().default("no-reply@leaseko.local"),
 });

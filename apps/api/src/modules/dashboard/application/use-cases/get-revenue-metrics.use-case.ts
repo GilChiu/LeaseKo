@@ -4,6 +4,7 @@ import {
   DashboardRepository,
 } from '../repositories/dashboard.repository';
 import { RevenueMetrics } from '../../domain/entities/revenue-metrics.entity';
+import { monthWindow } from '../month-window.util';
 
 export interface GetRevenueMetricsUseCaseInput {
   tenantId: string;
@@ -25,13 +26,10 @@ export class GetRevenueMetricsUseCase {
     const year = input.year ?? now.getUTCFullYear();
     const month = input.month ?? now.getUTCMonth() + 1;
 
-    const start = new Date(Date.UTC(year, month - 1, 1));
-    const end = new Date(Date.UTC(year, month, 1));
-
-    const amounts = await this.dashboard.getRevenueAmounts(input.tenantId, {
-      start,
-      end,
-    });
+    const amounts = await this.dashboard.getRevenueAmounts(
+      input.tenantId,
+      monthWindow(year, month),
+    );
 
     return {
       year,

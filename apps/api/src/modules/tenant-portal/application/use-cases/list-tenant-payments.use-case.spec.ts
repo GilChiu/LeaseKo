@@ -83,6 +83,33 @@ describe('ListTenantPaymentsUseCase', () => {
     expect(mockRepo.findPagedByTenant).not.toHaveBeenCalled();
   });
 
+  describe('cross-tenant isolation', () => {
+    it('scopes the history to the caller tenant + contact only', async () => {
+      (mockRepo.findPagedByTenantContact as jest.Mock).mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+
+      await useCase.execute({
+        tenantId: 'tenant_A',
+        tenantContactId: 'contact_001',
+        page: 1,
+        limit: 20,
+      });
+
+      // Renters must never reach the landlord-scoped listing...
+      expect(mockRepo.findPagedByTenant).not.toHaveBeenCalled();
+      // ...and the only call carries the verified caller identity, so no
+      // foreign tenant/contact can be substituted from the request.
+      expect(mockRepo.findPagedByTenantContact).toHaveBeenCalledTimes(1);
+      const [tenantId, tenantContactId] = (
+        mockRepo.findPagedByTenantContact as jest.Mock
+      ).mock.calls[0];
+      expect(tenantId).toBe('tenant_A');
+      expect(tenantContactId).toBe('contact_001');
+    });
+  });
+
   it('propagates repository errors', async () => {
     (mockRepo.findPagedByTenantContact as jest.Mock).mockRejectedValue(
       new Error('DB connection failed'),

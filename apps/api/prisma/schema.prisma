@@ -52,6 +52,8 @@ model Tenant {
   payments            Payment[]
   maintenanceRequests MaintenanceRequest[]
   tenantUsers         TenantUser[]
+  documents           Document[]
+  notifications       Notification[]
 
   @@map("tenants")
 }
@@ -233,6 +235,7 @@ model Lease {
   unit          Unit          @relation(fields: [unitId], references: [id], onDelete: Restrict)
   tenantContact TenantContact @relation(fields: [tenantContactId], references: [id], onDelete: Restrict)
   invoices      Invoice[]
+  documents     Document[]
 
   @@index([tenantId])
   @@index([tenantId, deletedAt])
@@ -363,4 +366,72 @@ model MaintenanceRequest {
   @@index([propertyId])
   @@index([unitId])
   @@map("maintenance_requests")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DOCUMENT MODEL (lease document storage)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Document {
+  id               String    @id @default(uuid())
+  tenantId         String    @map("tenant_id")
+  leaseId          String    @map("lease_id")
+  fileName         String    @map("file_name")
+  mimeType         String    @map("mime_type")
+  size             Int
+  storageKey       String    @unique @map("storage_key")
+  uploadedByUserId String    @map("uploaded_by_user_id")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lease  Lease  @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId])
+  @@index([tenantId, deletedAt])
+  @@index([leaseId])
+  @@map("documents")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NOTIFICATION MODEL (email notification history)
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum NotificationType {
+  INVOICE_REMINDER
+  MAINTENANCE_UPDATE
+  LEASE_EXPIRATION
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Notification {
+  id              String             @id @default(uuid())
+  tenantId        String             @map("tenant_id")
+  tenantContactId String?            @map("tenant_contact_id")
+  type            NotificationType
+  status          NotificationStatus @default(PENDING)
+  recipientEmail  String             @map("recipient_email")
+  subject         String
+  body            String
+  relatedType     String?            @map("related_type")
+  relatedId       String?            @map("related_id")
+  sentAt          DateTime?          @map("sent_at")
+  error           String?
+  deletedAt       DateTime?          @map("deleted_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, type])
+  @@index([tenantContactId])
+  @@index([relatedType, relatedId])
+  @@map("notifications")
 }

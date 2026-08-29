@@ -1,5 +1,23 @@
 import { apiFetch } from "./api";
-import type { DashboardSummary, OccupancyMetrics, RevenueMetrics } from "./types";
+import type {
+  DashboardSummary,
+  ExecutiveDashboard,
+  OccupancyMetrics,
+  RevenueMetrics,
+} from "./types";
+
+export async function getExecutive(
+  token: string,
+  options: { months?: number } = {},
+): Promise<ExecutiveDashboard> {
+  const params = new URLSearchParams();
+  if (options.months !== undefined) params.set("months", String(options.months));
+  const query = params.toString();
+  return apiFetch<ExecutiveDashboard>(
+    `/dashboard/executive${query ? `?${query}` : ""}`,
+    { token },
+  );
+}
 
 export async function getSummary(token: string): Promise<DashboardSummary> {
   return apiFetch<DashboardSummary>("/dashboard/summary", { token });

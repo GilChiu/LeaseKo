@@ -48,7 +48,8 @@ describe('SubmitTenantMaintenanceRequestUseCase', () => {
     hasActiveLeaseForUnit: jest.fn(),
     findActiveByTenant: jest.fn(),
     findActiveByTenantContact: jest.fn(),
-  };
+    findActiveByUnit: jest.fn(),
+    findActiveExpiringBefore: jest.fn(),  };
 
   const maintenanceRepo: MaintenanceRequestRepository = {
     create: jest.fn(),

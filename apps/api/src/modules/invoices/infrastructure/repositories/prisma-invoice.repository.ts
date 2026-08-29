@@ -163,6 +163,18 @@ export class PrismaInvoiceRepository implements InvoiceRepository {
     return this.toEntity(updated);
   }
 
+  async findPendingDueBefore(before: Date): Promise<Invoice[]> {
+    const records = await this.prisma.invoice.findMany({
+      where: {
+        deletedAt: null,
+        status: { in: ['PENDING', 'OVERDUE'] },
+        dueDate: { lte: before },
+      },
+      orderBy: { dueDate: 'asc' },
+    });
+    return records.map((r) => this.toEntity(r));
+  }
+
   private toEntity(record: PrismaInvoice): Invoice {
     return {
       id: record.id,

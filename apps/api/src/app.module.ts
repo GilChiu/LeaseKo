@@ -4,6 +4,8 @@ import { appConfig } from "./common/config/app.config";
 import { databaseConfig } from "./common/config/database.config";
 import { redisConfig } from "./common/config/redis.config";
 import { clerkConfig } from "./common/config/clerk.config";
+import { storageConfig } from "./common/config/storage.config";
+import { emailConfig } from "./common/config/email.config";
 import { validationSchema } from "./common/config/validation.schema";
 import { HealthModule } from "./modules/health/health.module";
 import { SystemModule } from "./modules/system/system.module";
@@ -22,12 +24,24 @@ import { PaymentsModule } from "./modules/payments/payments.module";
 import { MaintenanceModule } from "./modules/maintenance/maintenance.module";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
 import { TenantPortalModule } from "./modules/tenant-portal/tenant-portal.module";
+import { StorageModule } from "./modules/storage/storage.module";
+import { DocumentsModule } from "./modules/documents/documents.module";
+import { EmailModule } from "./modules/email/email.module";
+import { NotificationsModule } from "./modules/notifications/notifications.module";
+import { ReportsModule } from "./modules/reports/reports.module";
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, redisConfig, clerkConfig],
+      load: [
+        appConfig,
+        databaseConfig,
+        redisConfig,
+        clerkConfig,
+        storageConfig,
+        emailConfig,
+      ],
       validationSchema,
       validationOptions: {
         allowUnknown: true,
@@ -50,6 +64,11 @@ import { TenantPortalModule } from "./modules/tenant-portal/tenant-portal.module
     PaymentsModule,
     MaintenanceModule,
     DashboardModule,
+    StorageModule,
+    DocumentsModule,
+    EmailModule,
+    NotificationsModule,
+    ReportsModule,
     TenantPortalModule,
   ],
 })

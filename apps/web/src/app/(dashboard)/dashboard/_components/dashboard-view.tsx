@@ -22,6 +22,7 @@ import { getInvoices } from "@/lib/invoices-api";
 import { getPayments } from "@/lib/payments-api";
 import { getMaintenanceRequests } from "@/lib/maintenance-api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { ExecutiveAnalytics } from "./executive-analytics";
 import type {
   DashboardSummary,
   Invoice,
@@ -190,7 +191,10 @@ export function DashboardView() {
       )}
 
       {state.status === "success" && (
-        <DashboardContent data={state.data} />
+        <div className="space-y-6">
+          <DashboardContent data={state.data} />
+          <ExecutiveAnalytics />
+        </div>
       )}
     </div>
   );

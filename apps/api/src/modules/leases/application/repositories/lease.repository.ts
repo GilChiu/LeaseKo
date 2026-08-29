@@ -86,4 +86,19 @@ export interface LeaseRepository {
     tenantId: string,
     tenantContactId: string,
   ): Promise<Lease | null>;
+
+  /**
+   * Return the current ACTIVE lease for a unit within a tenant, or null.
+   * Used to resolve the renter to notify for a maintenance request (which links
+   * only to a unit). tenantId MUST come from verified request context.
+   */
+  findActiveByUnit(tenantId: string, unitId: string): Promise<Lease | null>;
+
+  /**
+   * SYSTEM-SCHEDULER query (cross-tenant, no tenantFilter): return all
+   * non-deleted ACTIVE leases whose endDate is on or before `before`.
+   * Used by the lease-expiration reminder scheduler; each row carries its own
+   * tenantId / tenantContactId. MUST NOT be exposed to request-scoped paths.
+   */
+  findActiveExpiringBefore(before: Date): Promise<Lease[]>;
 }

@@ -1,10 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
+import { Queue } from 'bullmq';
 import { UpdateMaintenanceStatusUseCase } from './update-maintenance-status.use-case';
 import {
   MAINTENANCE_REQUEST_REPOSITORY,
   MaintenanceRequestRepository,
 } from '../repositories/maintenance-request.repository';
 import { MaintenanceRequest } from '../../domain/entities/maintenance-request.entity';
+import { NOTIFICATION_JOBS } from '../../../../queues/bullmq/bullmq.module';
 
 void MAINTENANCE_REQUEST_REPOSITORY;
 
@@ -33,11 +35,13 @@ describe('UpdateMaintenanceStatusUseCase', () => {
     countActiveByUnit: jest.fn(),
   };
 
+  const mockQueue = { add: jest.fn() } as unknown as Queue;
+
   let useCase: UpdateMaintenanceStatusUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateMaintenanceStatusUseCase(mockRepo);
+    useCase = new UpdateMaintenanceStatusUseCase(mockRepo, mockQueue);
   });
 
   it('should return the updated maintenance request', async () => {
@@ -118,5 +122,38 @@ describe('UpdateMaintenanceStatusUseCase', () => {
         status: 'CLOSED',
       }),
     ).rejects.toThrow('DB connection failed');
+  });
+
+  it('enqueues a best-effort maintenance-update notification job', async () => {
+    (mockRepo.updateStatus as jest.Mock).mockResolvedValue(baseRequest);
+
+    await useCase.execute({
+      id: 'mr_001',
+      tenantId: 'tenant_A',
+      status: 'IN_PROGRESS',
+    });
+
+    expect(mockQueue.add).toHaveBeenCalledWith(
+      NOTIFICATION_JOBS.maintenanceUpdate,
+      {
+        tenantId: 'tenant_A',
+        maintenanceRequestId: 'mr_001',
+        unitId: 'unit_001',
+        status: 'IN_PROGRESS',
+      },
+    );
+  });
+
+  it('still succeeds when enqueue fails (best-effort notification)', async () => {
+    (mockRepo.updateStatus as jest.Mock).mockResolvedValue(baseRequest);
+    (mockQueue.add as jest.Mock).mockRejectedValue(new Error('redis down'));
+
+    const result = await useCase.execute({
+      id: 'mr_001',
+      tenantId: 'tenant_A',
+      status: 'IN_PROGRESS',
+    });
+
+    expect(result).toEqual(baseRequest);
   });
 });

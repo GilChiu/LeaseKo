@@ -60,4 +60,25 @@ describe('GetTenantPortalContextUseCase', () => {
       useCase.execute({ clerkUserId: 'user_unknown' }),
     ).rejects.toThrow(NotFoundException);
   });
+
+  describe('cross-tenant isolation', () => {
+    it('keys the lookup solely on the verified Clerk identity and derives tenant scope from the stored account', async () => {
+      (mockRepo.findActiveByClerkUserId as jest.Mock).mockResolvedValue(
+        account,
+      );
+
+      const result = await useCase.execute({ clerkUserId: 'user_clerk_1' });
+
+      // The only lookup key is the verified Clerk user id — there is no
+      // request-supplied tenantId/tenantContactId that could be forged.
+      expect(mockRepo.findActiveByClerkUserId).toHaveBeenCalledTimes(1);
+      expect(mockRepo.findActiveByClerkUserId).toHaveBeenCalledWith(
+        'user_clerk_1',
+      );
+      // The tenant scope the rest of the portal trusts comes from the
+      // persisted binding, not from anything the caller passed in.
+      expect(result?.tenantId).toBe('tenant_A');
+      expect(result?.tenantContactId).toBe('contact_001');
+    });
+  });
 });

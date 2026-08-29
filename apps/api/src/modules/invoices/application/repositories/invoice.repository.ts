@@ -62,4 +62,12 @@ export interface InvoiceRepository {
     tenantId: string,
     status: InvoiceStatus,
   ): Promise<Invoice | null>;
+
+  /**
+   * SYSTEM-SCHEDULER query (cross-tenant, no tenantFilter): return all
+   * non-deleted PENDING/OVERDUE invoices whose dueDate is on or before `before`.
+   * Used by the invoice-reminder scheduler; each row carries its own tenantId /
+   * tenantContactId. MUST NOT be exposed to request-scoped, user-facing paths.
+   */
+  findPendingDueBefore(before: Date): Promise<Invoice[]>;
 }

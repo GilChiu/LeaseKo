@@ -16,10 +16,13 @@ import { ErrorResponseDto } from '../../../shared/dto/error-response.dto';
 import { GetOccupancyMetricsUseCase } from '../application/use-cases/get-occupancy-metrics.use-case';
 import { GetRevenueMetricsUseCase } from '../application/use-cases/get-revenue-metrics.use-case';
 import { GetDashboardSummaryUseCase } from '../application/use-cases/get-dashboard-summary.use-case';
+import { GetExecutiveDashboardUseCase } from '../application/use-cases/get-executive-dashboard.use-case';
 import { RevenueQueryDto } from './dto/revenue-query.dto';
+import { ExecutiveQueryDto } from './dto/executive-query.dto';
 import { OccupancyMetricsResponseDto } from './dto/occupancy-metrics-response.dto';
 import { RevenueMetricsResponseDto } from './dto/revenue-metrics-response.dto';
 import { DashboardSummaryResponseDto } from './dto/dashboard-summary-response.dto';
+import { ExecutiveDashboardResponseDto } from './dto/executive-dashboard-response.dto';
 
 @ApiTags('Dashboard')
 @ApiBearerAuth()
@@ -29,7 +32,51 @@ export class DashboardController {
     private readonly getOccupancyMetrics: GetOccupancyMetricsUseCase,
     private readonly getRevenueMetrics: GetRevenueMetricsUseCase,
     private readonly getDashboardSummary: GetDashboardSummaryUseCase,
+    private readonly getExecutiveDashboard: GetExecutiveDashboardUseCase,
   ) {}
+
+  @Get('executive')
+  @HttpCode(HttpStatus.OK)
+  @RequiresTenant()
+  @ApiOperation({
+    summary: 'Owner executive dashboard: trends + maintenance/payment metrics',
+  })
+  @ApiOkResponse({
+    description: 'Executive dashboard.',
+    type: ExecutiveDashboardResponseDto,
+  })
+  @ApiQuery({
+    name: 'months',
+    required: false,
+    type: Number,
+    description: 'Trailing months in the trend (default 6, max 24)',
+  })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'Invalid query parameters.',
+  })
+  @ApiUnauthorizedResponse({
+    type: ErrorResponseDto,
+    description: 'Missing or invalid Bearer token.',
+  })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'Authenticated but no active organization/tenant context.',
+  })
+  @ApiInternalServerErrorResponse({
+    type: ErrorResponseDto,
+    description: 'Unexpected server error.',
+  })
+  async executive(
+    @CurrentTenant() tenantId: string,
+    @Query() query: ExecutiveQueryDto,
+  ): Promise<ExecutiveDashboardResponseDto> {
+    const dashboard = await this.getExecutiveDashboard.execute({
+      tenantId,
+      months: query.months,
+    });
+    return ExecutiveDashboardResponseDto.fromDomain(dashboard);
+  }
 
   @Get('occupancy')
   @HttpCode(HttpStatus.OK)

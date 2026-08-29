@@ -118,4 +118,26 @@ describe('ActivateTenantUserUseCase', () => {
       useCase.execute({ clerkUserId: 'user_clerk_1', token: 'tok_123' }),
     ).rejects.toThrow(BadRequestException);
   });
+
+  describe('cross-tenant isolation', () => {
+    it('binds the identity only within the tenant scope carried by the invitation', async () => {
+      (mockRepo.findByInvitationToken as jest.Mock).mockResolvedValue(pending);
+      (mockRepo.findActiveByClerkUserId as jest.Mock).mockResolvedValue(null);
+      (mockRepo.activate as jest.Mock).mockResolvedValue(activated);
+
+      const result = await useCase.execute({
+        clerkUserId: 'user_clerk_1',
+        token: 'tok_123',
+      });
+
+      // Activation targets the exact invitation row resolved from the token —
+      // the caller cannot direct the binding at any other account/tenant.
+      expect(mockRepo.activate).toHaveBeenCalledTimes(1);
+      expect(mockRepo.activate).toHaveBeenCalledWith('tu_001', 'user_clerk_1');
+      // The resulting account inherits the invitation's tenant + contact, so
+      // the renter is scoped to the tenant that actually invited them.
+      expect(result.tenantId).toBe(pending.tenantId);
+      expect(result.tenantContactId).toBe(pending.tenantContactId);
+    });
+  });
 });
