@@ -9,15 +9,21 @@ import {
 import { Reflector } from "@nestjs/core";
 import { Request } from "express";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
+import { REQUIRED_ORG_ROLES_KEY } from "../decorators/requires-org-role.decorator";
 import { IS_TENANT_REQUIRED_KEY } from "../decorators/requires-tenant.decorator";
 import { IS_TENANT_PORTAL_KEY } from "../decorators/tenant-portal.decorator";
 import { IS_USER_ONLY_KEY } from "../decorators/user-only.decorator";
 import { VerifyClerkTokenUseCase } from "../../modules/auth/application/verify-clerk-token.use-case";
 import { IRequestContext } from "../types/request-context.type";
+import { OrganizationRole } from "../types/organization-role.type";
 import {
   TENANT_REPOSITORY,
   TenantRepository,
 } from "../../modules/tenants/application/repositories/tenant.repository";
+import {
+  TENANT_MEMBERSHIP_REPOSITORY,
+  TenantMembershipRepository,
+} from "../../modules/tenants/application/repositories/tenant-membership.repository";
 import {
   TENANT_USER_REPOSITORY,
   TenantUserRepository,
@@ -32,6 +38,8 @@ export class ClerkJwtGuard implements CanActivate {
     private readonly tenantRepository: TenantRepository,
     @Inject(TENANT_USER_REPOSITORY)
     private readonly tenantUserRepository: TenantUserRepository,
+    @Inject(TENANT_MEMBERSHIP_REPOSITORY)
+    private readonly membershipRepository: TenantMembershipRepository,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -61,6 +69,7 @@ export class ClerkJwtGuard implements CanActivate {
     let tenantId: string | null = null;
     let tenantContactId: string | null = null;
     let role: IRequestContext["role"] = null;
+    let orgRole: OrganizationRole | null = null;
 
     if (clerkOrgId) {
       const tenant =
@@ -68,6 +77,10 @@ export class ClerkJwtGuard implements CanActivate {
       tenantId = tenant?.id ?? null;
       if (tenantId) {
         role = "landlord";
+        orgRole = await this.membershipRepository.findActiveRoleByClerkUserId(
+          userId,
+          tenantId,
+        );
       }
     } else {
       const tenantUser =
@@ -85,6 +98,7 @@ export class ClerkJwtGuard implements CanActivate {
       tenantId,
       tenantContactId,
       role,
+      orgRole,
     };
 
     const isUserOnly = this.reflector.getAllAndOverride<boolean>(
@@ -105,6 +119,24 @@ export class ClerkJwtGuard implements CanActivate {
       // Renter-only route: require an active tenant portal context.
       if (role !== "tenant_user" || !tenantId) {
         throw new ForbiddenException();
+      }
+      return true;
+    }
+
+    const requiredOrgRoles = this.reflector.getAllAndOverride<
+      OrganizationRole[]
+    >(REQUIRED_ORG_ROLES_KEY, [context.getHandler(), context.getClass()]);
+
+    if (requiredOrgRoles?.length) {
+      // Organization-administration route: implies @RequiresTenant(), then also
+      // demands one of the listed roles from the caller's ACTIVE membership.
+      if (!tenantId || role === "tenant_user") {
+        throw new ForbiddenException();
+      }
+      if (!orgRole || !requiredOrgRoles.includes(orgRole)) {
+        throw new ForbiddenException(
+          "Insufficient organization role for this operation.",
+        );
       }
       return true;
     }

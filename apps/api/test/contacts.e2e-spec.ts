@@ -35,6 +35,7 @@ class MockClerkGuard implements CanActivate {
       tenantId: activeTenantId,
       tenantContactId: null,
       role: 'landlord',
+      orgRole: 'OWNER',
     };
     return true;
   }

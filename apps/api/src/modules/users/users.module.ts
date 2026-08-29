@@ -24,6 +24,6 @@ import { GetCurrentUserUseCase } from "./application/use-cases/get-current-user.
     },
     GetCurrentUserUseCase,
   ],
-  exports: [GetCurrentUserUseCase],
+  exports: [USER_REPOSITORY, GetCurrentUserUseCase],
 })
 export class UsersModule {}

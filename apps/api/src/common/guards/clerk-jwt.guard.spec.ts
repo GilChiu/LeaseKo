@@ -7,12 +7,15 @@ import { Reflector } from "@nestjs/core";
 import { ClerkJwtGuard } from "./clerk-jwt.guard";
 import { VerifyClerkTokenUseCase } from "../../modules/auth/application/verify-clerk-token.use-case";
 import { TenantRepository } from "../../modules/tenants/application/repositories/tenant.repository";
+import { TenantMembershipRepository } from "../../modules/tenants/application/repositories/tenant-membership.repository";
 import { TenantUserRepository } from "../../modules/tenant-portal/application/repositories/tenant-user.repository";
 import { IRequestContext } from "../types/request-context.type";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { IS_USER_ONLY_KEY } from "../decorators/user-only.decorator";
 import { IS_TENANT_REQUIRED_KEY } from "../decorators/requires-tenant.decorator";
 import { IS_TENANT_PORTAL_KEY } from "../decorators/tenant-portal.decorator";
+import { REQUIRED_ORG_ROLES_KEY } from "../decorators/requires-org-role.decorator";
+import { OrganizationRole } from "../types/organization-role.type";
 
 // ---------------------------------------------------------------------------
 // Mock factory helpers
@@ -56,6 +59,7 @@ let mockReflector: { getAllAndOverride: jest.Mock };
 let mockVerifyClerkToken: { execute: jest.Mock };
 let mockTenantRepository: { findByClerkOrgId: jest.Mock };
 let mockTenantUserRepository: { findActiveByClerkUserId: jest.Mock };
+let mockMembershipRepository: { findActiveRoleByClerkUserId: jest.Mock };
 
 const MOCK_INTERNAL_TENANT_ID = "internal-uuid-tenant-123";
 
@@ -87,11 +91,15 @@ beforeEach(() => {
   mockTenantUserRepository = {
     findActiveByClerkUserId: jest.fn().mockResolvedValue(null),
   };
+  mockMembershipRepository = {
+    findActiveRoleByClerkUserId: jest.fn().mockResolvedValue("OWNER"),
+  };
   guard = new ClerkJwtGuard(
     mockReflector as unknown as Reflector,
     mockVerifyClerkToken as unknown as VerifyClerkTokenUseCase,
     mockTenantRepository as unknown as TenantRepository,
     mockTenantUserRepository as unknown as TenantUserRepository,
+    mockMembershipRepository as unknown as TenantMembershipRepository,
   );
 });
 
@@ -172,6 +180,7 @@ describe("ClerkJwtGuard", () => {
         tenantId: MOCK_INTERNAL_TENANT_ID,
         tenantContactId: null,
         role: "landlord",
+        orgRole: "OWNER",
       });
       expect(
         mockTenantUserRepository.findActiveByClerkUserId,
@@ -234,6 +243,80 @@ describe("ClerkJwtGuard", () => {
       });
 
       await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    });
+  });
+
+  describe("@RequiresOrgRole() route (organization administration)", () => {
+    function setRequiredRoles(roles: OrganizationRole[]): void {
+      mockReflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === REQUIRED_ORG_ROLES_KEY ? roles : false,
+      );
+    }
+
+    function landlordToken(): void {
+      mockVerifyClerkToken.execute.mockResolvedValue({
+        userId: "user_test_123",
+        tenantId: "org_test_123",
+      });
+      mockTenantFound("org_test_123");
+    }
+
+    it("returns true when the caller holds one of the required roles", async () => {
+      setRequiredRoles(["OWNER", "ADMIN"]);
+      landlordToken();
+      mockMembershipRepository.findActiveRoleByClerkUserId.mockResolvedValue(
+        "ADMIN",
+      );
+      const ctx = createMockContext({
+        authorization: "Bearer valid-test-token",
+      });
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    });
+
+    it("throws ForbiddenException when the caller's role is not listed", async () => {
+      setRequiredRoles(["OWNER", "ADMIN"]);
+      landlordToken();
+      mockMembershipRepository.findActiveRoleByClerkUserId.mockResolvedValue(
+        "STAFF",
+      );
+      const ctx = createMockContext({
+        authorization: "Bearer valid-test-token",
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+    });
+
+    // A removed member resolves to no role, so access ends immediately.
+    it("throws ForbiddenException when the caller has no active membership", async () => {
+      setRequiredRoles(["OWNER", "ADMIN"]);
+      landlordToken();
+      mockMembershipRepository.findActiveRoleByClerkUserId.mockResolvedValue(
+        null,
+      );
+      const ctx = createMockContext({
+        authorization: "Bearer valid-test-token",
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+    });
+
+    // @RequiresOrgRole() implies @RequiresTenant() — renters never reach it.
+    it("throws ForbiddenException for a renter even with a tenantId", async () => {
+      setRequiredRoles(["OWNER", "ADMIN"]);
+      mockVerifyClerkToken.execute.mockResolvedValue({
+        userId: "user_test_123",
+        tenantId: null,
+      });
+      mockTenantUserRepository.findActiveByClerkUserId.mockResolvedValue({
+        tenantId: MOCK_INTERNAL_TENANT_ID,
+        tenantContactId: "contact_1",
+      });
+      const ctx = createMockContext({
+        authorization: "Bearer valid-test-token",
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
     });
   });
 

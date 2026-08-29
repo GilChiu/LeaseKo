@@ -12,6 +12,8 @@
  * - Use `@CurrentUser()` parameter decorator (Epic 2) to inject IRequestContext
  *   into controller methods instead of accessing `req.user` directly.
  */
+import { OrganizationRole } from './organization-role.type';
+
 export interface IRequestContext {
   /**
    * The authenticated user's unique identifier (Clerk user ID).
@@ -46,4 +48,13 @@ export interface IRequestContext {
    * - null          — authenticated but neither org nor portal context.
    */
   role: 'landlord' | 'tenant_user' | null;
+
+  /**
+   * The landlord's fine-grained role within the organization, read from their
+   * ACTIVE TenantMembership row. null for renters and for landlords who have no
+   * membership yet (POST /tenants/sync provisions it).
+   *
+   * Enforced by @RequiresOrgRole() — never trust a role supplied by the client.
+   */
+  orgRole: OrganizationRole | null;
 }

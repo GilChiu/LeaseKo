@@ -43,28 +43,44 @@ model Tenant {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  memberships TenantMembership[]
-  properties  Property[]
-  units       Unit[]
-  contacts    TenantContact[]
-  leases      Lease[]
+  memberships         TenantMembership[]
+  properties          Property[]
+  units               Unit[]
+  contacts            TenantContact[]
+  leases              Lease[]
   invoices            Invoice[]
   payments            Payment[]
   maintenanceRequests MaintenanceRequest[]
   tenantUsers         TenantUser[]
   documents           Document[]
   notifications       Notification[]
+  invitations         OrganizationInvitation[]
 
   @@map("tenants")
 }
 
+/// Organization-level role held by a staff member within a Tenant (organization).
+/// Distinct from IRequestContext.role, which only separates landlord vs renter.
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  PROPERTY_MANAGER
+  STAFF
+}
+
+enum MembershipStatus {
+  ACTIVE
+  REMOVED
+}
+
 model TenantMembership {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  tenantId  String   @map("tenant_id")
-  role      String   @default("member")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  tenantId  String           @map("tenant_id")
+  role      OrganizationRole @default(STAFF)
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -72,7 +88,38 @@ model TenantMembership {
   @@unique([userId, tenantId])
   @@index([tenantId])
   @@index([userId])
+  @@index([tenantId, status])
   @@map("tenant_memberships")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+/// Invitation for a staff member to join an organization (Tenant).
+/// Unrelated to TenantUser invitations, which onboard renters into the tenant portal.
+model OrganizationInvitation {
+  id                   String           @id @default(uuid())
+  tenantId             String           @map("tenant_id")
+  email                String
+  role                 OrganizationRole @default(STAFF)
+  status               InvitationStatus @default(PENDING)
+  invitedByClerkUserId String           @map("invited_by_clerk_user_id")
+  clerkInvitationId    String?          @unique @map("clerk_invitation_id")
+  expiresAt            DateTime         @map("expires_at")
+  acceptedAt           DateTime?        @map("accepted_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, email])
+  @@map("organization_invitations")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -95,9 +142,9 @@ model Property {
   updatedAt    DateTime  @updatedAt @map("updated_at")
   deletedAt    DateTime? @map("deleted_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  units  Unit[]
-  leases Lease[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  units               Unit[]
+  leases              Lease[]
   maintenanceRequests MaintenanceRequest[]
 
   @@index([tenantId])
@@ -130,9 +177,9 @@ model Unit {
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
-  leases   Lease[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  property            Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  leases              Lease[]
   maintenanceRequests MaintenanceRequest[]
 
   @@unique([propertyId, unitNumber])

@@ -27,25 +27,27 @@ Transform LeaseKo from a functional property management application into a comme
 
 ---
 
-# 🔵 EPIC 30: Organization Administration
+# 🔵 EPIC 30: Organization Administration ✅
 
-## User Story 30.1
+## User Story 30.1 ✅
 
 As an organization owner, I want to manage my organization so that I can control my LeaseKo workspace.
 
+**Completed**: 2026-08-29 | lint ✅ typecheck ✅ build ✅ unit tests ✅ (new `organizations` module; the existing `Tenant` model *is* the organization, so no new profile table). Migration deferred until Docker DB is up.
+
 ### Tasks
 
-- [ ] Define organization ownership model
-- [ ] Review existing Clerk organization integration
-- [ ] Create organization profile model if required
-- [ ] Add organization settings
-- [ ] Create GetOrganization use case
-- [ ] Create UpdateOrganization use case
-- [ ] Create GET /organizations/me endpoint
-- [ ] Create PATCH /organizations/me endpoint
-- [ ] Add tenant isolation
-- [ ] Add Swagger documentation
-- [ ] Add unit tests
+- [x] Define organization ownership model (`OrganizationRole` OWNER/ADMIN/PROPERTY_MANAGER/STAFF on `TenantMembership`)
+- [x] Review existing Clerk organization integration (JWT `o.id` → `Tenant.clerkOrgId`; added a `ClerkIdentityProviderGateway`, previously only `verifyToken` was used)
+- [x] Create organization profile model if required — **not required**: `Tenant` already is the organization aggregate
+- [x] Add organization settings — **deferred to Epic 34**, which models `OrganizationSettings` properly rather than duplicating it here
+- [x] Create GetOrganization use case
+- [x] Create UpdateOrganization use case
+- [x] Create GET /organizations/me endpoint
+- [x] Create PATCH /organizations/me endpoint (OWNER/ADMIN only)
+- [x] Add tenant isolation (both use cases key off `@CurrentTenant()`; `clerkOrgId` is not updatable)
+- [x] Add Swagger documentation
+- [x] Add unit tests
 
 ### Acceptance Criteria
 
@@ -56,23 +58,31 @@ As an organization owner, I want to manage my organization so that I can control
 
 ---
 
-## User Story 30.2
+## User Story 30.2 ✅
 
 As an organization owner, I want to invite users so that my team can manage properties together.
 
+**Completed**: 2026-08-29 | lint ✅ typecheck ✅ build ✅ unit tests ✅ (Clerk sends the invitation; acceptance is redeemed on the next `POST /tenants/sync`). Migration deferred until Docker DB is up.
+
 ### Tasks
 
-- [ ] Define organization membership model
-- [ ] Define invitation model
-- [ ] Create invitation repository
-- [ ] Create InviteOrganizationMember use case
-- [ ] Create invitation DTO
-- [ ] Create POST /organizations/members/invite endpoint
-- [ ] Integrate Clerk invitation flow where appropriate
-- [ ] Prevent duplicate invitations
-- [ ] Add invitation expiration
-- [ ] Add Swagger documentation
-- [ ] Add tests
+- [x] Define organization membership model (`TenantMembership` gains `role` enum + `status` ACTIVE/REMOVED)
+- [x] Define invitation model (`OrganizationInvitation` — PENDING/ACCEPTED/REVOKED/EXPIRED)
+- [x] Create invitation repository
+- [x] Create InviteOrganizationMember use case
+- [x] Create invitation DTO
+- [x] Create POST /organizations/members/invite endpoint (OWNER/ADMIN only)
+- [x] Integrate Clerk invitation flow (registered with Clerk *before* local persistence, so a Clerk failure leaves no orphan row)
+- [x] Prevent duplicate invitations (a redeemable PENDING invitation for the same email → 409)
+- [x] Add invitation expiration (7 days; expired invitations neither block a re-invite nor can be redeemed)
+- [x] Add Swagger documentation
+- [x] Add tests
+
+### Notes
+
+- `POST /tenants/sync` now also provisions the caller's `User` row and their `TenantMembership`, which nothing previously created. Role on first join: a matching invitation's role → else OWNER if the org has none → else STAFF.
+- The email used to match an invitation is read from Clerk, never from the request body — a caller-supplied address would let someone claim a colleague's invitation.
+- A membership marked REMOVED is not restored by re-syncing; reinstatement needs a fresh invitation.
 
 ### Acceptance Criteria
 
@@ -83,20 +93,27 @@ As an organization owner, I want to invite users so that my team can manage prop
 
 ---
 
-## User Story 30.3
+## User Story 30.3 ✅
 
 As an organization owner, I want to manage members so that I can control access.
 
+**Completed**: 2026-08-29 | lint ✅ typecheck ✅ build ✅ unit tests ✅
+
 ### Tasks
 
-- [ ] Create ListOrganizationMembers use case
-- [ ] Create GET /organizations/members endpoint
-- [ ] Create RemoveOrganizationMember use case
-- [ ] Create DELETE /organizations/members/:id endpoint
-- [ ] Add member status
-- [ ] Add authorization rules
-- [ ] Add Swagger documentation
-- [ ] Add tests
+- [x] Create ListOrganizationMembers use case
+- [x] Create GET /organizations/members endpoint
+- [x] Create RemoveOrganizationMember use case
+- [x] Create DELETE /organizations/members/:id endpoint (OWNER/ADMIN only)
+- [x] Add member status (`MembershipStatus` ACTIVE/REMOVED — removal is a soft revoke, history is kept)
+- [x] Add authorization rules (`@RequiresOrgRole()`; a member may not remove someone who outranks them; the last OWNER cannot be removed)
+- [x] Add Swagger documentation
+- [x] Add tests
+
+### Notes
+
+- `IRequestContext` gains `orgRole`, resolved by `ClerkJwtGuard` from the caller's ACTIVE membership. A removed member loses their role on their very next request.
+- `@RequiresOrgRole(...)` implies `@RequiresTenant()` and is enforced inside the existing global guard, consistent with how `@RequiresTenant`/`@TenantPortal` already work. Epic 31 builds fine-grained permissions on top of this.
 
 ---
 
@@ -536,8 +553,8 @@ As a developer, I want critical business logic tested.
 
 # ✅ SPRINT 6 DEFINITION OF DONE
 
-- [ ] Organization administration implemented
-- [ ] User invitations implemented
+- [x] Organization administration implemented (Epic 30)
+- [x] User invitations implemented (Epic 30)
 - [ ] Roles and permissions implemented
 - [ ] Subscription plans implemented
 - [ ] Stripe Checkout implemented

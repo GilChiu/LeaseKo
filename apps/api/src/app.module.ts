@@ -10,6 +10,7 @@ import { validationSchema } from "./common/config/validation.schema";
 import { HealthModule } from "./modules/health/health.module";
 import { SystemModule } from "./modules/system/system.module";
 import { AuthModule } from "./modules/auth/auth.module";
+import { OrganizationsModule } from "./modules/organizations/organizations.module";
 import { TenantsModule } from "./modules/tenants/tenants.module";
 import { UsersModule } from "./modules/users/users.module";
 import { TenantContextModule } from "./modules/tenant-context/tenant-context.module";
@@ -53,6 +54,7 @@ import { ReportsModule } from "./modules/reports/reports.module";
     AuthModule,
     TenantsModule,
     UsersModule,
+    OrganizationsModule,
     TenantContextModule,
     DatabaseModule,
     QueuesModule,
