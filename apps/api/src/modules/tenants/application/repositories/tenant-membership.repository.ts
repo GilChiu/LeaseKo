@@ -123,6 +123,17 @@ export interface TenantMembershipRepository {
   ): Promise<TenantMembershipRecord | null>;
 
   /**
+   * Update a membership's role, returning it joined with identity fields for
+   * the response. Returns null when the membership does not exist OR belongs
+   * to another tenant.
+   */
+  updateRole(
+    id: string,
+    tenantId: string,
+    role: OrganizationRole,
+  ): Promise<TenantMembershipWithUser | null>;
+
+  /**
    * Return all tenant memberships for a given user (across all tenants).
    * Returns empty array if the user has no memberships.
    */

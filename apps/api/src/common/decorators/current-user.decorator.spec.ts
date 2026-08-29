@@ -17,6 +17,7 @@ describe("CurrentUser decorator", () => {
       tenantContactId: null,
       role: null,
       orgRole: null,
+      permissions: [],
     };
     const mockRequest = { user };
     const ctx = {
@@ -37,6 +38,7 @@ describe("CurrentUser decorator", () => {
       tenantContactId: null,
       role: null,
       orgRole: null,
+      permissions: [],
     };
     const mockRequest = { user };
     const ctx = {

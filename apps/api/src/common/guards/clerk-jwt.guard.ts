@@ -10,12 +10,14 @@ import { Reflector } from "@nestjs/core";
 import { Request } from "express";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { REQUIRED_ORG_ROLES_KEY } from "../decorators/requires-org-role.decorator";
+import { REQUIRED_PERMISSIONS_KEY } from "../decorators/requires-permission.decorator";
 import { IS_TENANT_REQUIRED_KEY } from "../decorators/requires-tenant.decorator";
 import { IS_TENANT_PORTAL_KEY } from "../decorators/tenant-portal.decorator";
 import { IS_USER_ONLY_KEY } from "../decorators/user-only.decorator";
 import { VerifyClerkTokenUseCase } from "../../modules/auth/application/verify-clerk-token.use-case";
 import { IRequestContext } from "../types/request-context.type";
 import { OrganizationRole } from "../types/organization-role.type";
+import { Permission, ROLE_PERMISSIONS } from "../types/permission.type";
 import {
   TENANT_REPOSITORY,
   TenantRepository,
@@ -92,6 +94,10 @@ export class ClerkJwtGuard implements CanActivate {
       }
     }
 
+    const permissions: readonly Permission[] = orgRole
+      ? ROLE_PERMISSIONS[orgRole]
+      : [];
+
     (request as Request & { user: IRequestContext }).user = {
       userId,
       clerkOrgId,
@@ -99,6 +105,7 @@ export class ClerkJwtGuard implements CanActivate {
       tenantContactId,
       role,
       orgRole,
+      permissions,
     };
 
     const isUserOnly = this.reflector.getAllAndOverride<boolean>(
@@ -136,6 +143,24 @@ export class ClerkJwtGuard implements CanActivate {
       if (!orgRole || !requiredOrgRoles.includes(orgRole)) {
         throw new ForbiddenException(
           "Insufficient organization role for this operation.",
+        );
+      }
+      return true;
+    }
+
+    const requiredPermissions = this.reflector.getAllAndOverride<
+      Permission[]
+    >(REQUIRED_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
+
+    if (requiredPermissions?.length) {
+      // Fine-grained route: implies @RequiresTenant(), then also demands
+      // every listed permission be present in the caller's derived set.
+      if (!tenantId || role === "tenant_user") {
+        throw new ForbiddenException();
+      }
+      if (!requiredPermissions.every((p) => permissions.includes(p))) {
+        throw new ForbiddenException(
+          "Insufficient permissions for this operation.",
         );
       }
       return true;

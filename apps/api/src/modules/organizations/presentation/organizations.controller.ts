@@ -28,6 +28,7 @@ import {
 import { CurrentTenant } from "../../../common/decorators/current-tenant.decorator";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
 import { RequiresOrgRole } from "../../../common/decorators/requires-org-role.decorator";
+import { RequiresPermission } from "../../../common/decorators/requires-permission.decorator";
 import { RequiresTenant } from "../../../common/decorators/requires-tenant.decorator";
 import { IRequestContext } from "../../../common/types/request-context.type";
 import { OrganizationRole } from "../../../common/types/organization-role.type";
@@ -36,11 +37,13 @@ import { GetOrganizationUseCase } from "../application/use-cases/get-organizatio
 import { InviteOrganizationMemberUseCase } from "../application/use-cases/invite-organization-member.use-case";
 import { ListOrganizationMembersUseCase } from "../application/use-cases/list-organization-members.use-case";
 import { RemoveOrganizationMemberUseCase } from "../application/use-cases/remove-organization-member.use-case";
+import { UpdateMemberRoleUseCase } from "../application/use-cases/update-member-role.use-case";
 import { UpdateOrganizationUseCase } from "../application/use-cases/update-organization.use-case";
 import { InviteOrganizationMemberDto } from "./dto/invite-organization-member.dto";
 import { OrganizationInvitationResponseDto } from "./dto/organization-invitation-response.dto";
 import { OrganizationMemberResponseDto } from "./dto/organization-member-response.dto";
 import { OrganizationResponseDto } from "./dto/organization-response.dto";
+import { UpdateMemberRoleDto } from "./dto/update-member-role.dto";
 import { UpdateOrganizationDto } from "./dto/update-organization.dto";
 
 /**
@@ -53,8 +56,9 @@ import { UpdateOrganizationDto } from "./dto/update-organization.dto";
  * - tenantId is extracted from verified request context via @CurrentTenant().
  *
  * Authorization: read routes are open to any member of the organization;
- * mutations require OWNER or ADMIN via @RequiresOrgRole(). The role itself comes
- * from the caller's ACTIVE TenantMembership, resolved by ClerkJwtGuard.
+ * mutations require OWNER or ADMIN via @RequiresOrgRole(), or the equivalent
+ * fine-grained permission via @RequiresPermission(). Both derive from the
+ * caller's ACTIVE TenantMembership role, resolved by ClerkJwtGuard.
  */
 @ApiTags("Organizations")
 @ApiBearerAuth()
@@ -66,6 +70,7 @@ export class OrganizationsController {
     private readonly listMembers: ListOrganizationMembersUseCase,
     private readonly inviteMember: InviteOrganizationMemberUseCase,
     private readonly removeMember: RemoveOrganizationMemberUseCase,
+    private readonly updateMemberRole: UpdateMemberRoleUseCase,
   ) {}
 
   @Get("me")
@@ -261,6 +266,63 @@ export class OrganizationsController {
       tenantId,
       actorRole: requireOrgRole(user),
     });
+  }
+
+  @Patch("members/:id/role")
+  @HttpCode(HttpStatus.OK)
+  @RequiresPermission("organization:members:role:update")
+  @ApiOperation({
+    summary: "Change a member's organization role",
+    description:
+      "The caller must outrank (or equal) both the member's current role and the " +
+      "requested role, so an ADMIN can neither touch an OWNER nor grant the OWNER " +
+      "role. The organization's last owner cannot be demoted.",
+  })
+  @ApiParam({ name: "id", description: "Membership unique identifier" })
+  @ApiOkResponse({
+    description: "The member's role was updated.",
+    type: OrganizationMemberResponseDto,
+  })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: "Invalid role.",
+  })
+  @ApiUnauthorizedResponse({
+    type: ErrorResponseDto,
+    description: "Missing or invalid Bearer token.",
+  })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description:
+      "Caller lacks the role-update permission, the target outranks the caller, " +
+      "or the requested role exceeds the caller's own role.",
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description:
+      "Member not found, already removed, or belongs to a different organization.",
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: "Cannot demote the last owner of the organization.",
+  })
+  @ApiInternalServerErrorResponse({
+    type: ErrorResponseDto,
+    description: "Unexpected server error.",
+  })
+  async updateRole(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: IRequestContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateMemberRoleDto,
+  ): Promise<OrganizationMemberResponseDto> {
+    const member = await this.updateMemberRole.execute({
+      membershipId: id,
+      tenantId,
+      actorRole: requireOrgRole(user),
+      newRole: dto.role,
+    });
+    return OrganizationMemberResponseDto.fromDomain(member);
   }
 }
 

@@ -46,6 +46,7 @@ describe("ListOrganizationMembersUseCase", () => {
     create: jest.fn(),
     reactivate: jest.fn(),
     markRemoved: jest.fn(),
+    updateRole: jest.fn(),
     findUserTenants: jest.fn(),
     findTenantUsers: jest.fn(),
     findActiveMembersWithUser: jest.fn(),

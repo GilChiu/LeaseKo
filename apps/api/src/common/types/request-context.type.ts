@@ -13,6 +13,7 @@
  *   into controller methods instead of accessing `req.user` directly.
  */
 import { OrganizationRole } from './organization-role.type';
+import { Permission } from './permission.type';
 
 export interface IRequestContext {
   /**
@@ -57,4 +58,13 @@ export interface IRequestContext {
    * Enforced by @RequiresOrgRole() — never trust a role supplied by the client.
    */
   orgRole: OrganizationRole | null;
+
+  /**
+   * The permissions granted by orgRole, via ROLE_PERMISSIONS. Empty for
+   * renters and for landlords with no ACTIVE membership (orgRole null).
+   *
+   * Enforced by @RequiresPermission() — derived server-side, never supplied
+   * by the client.
+   */
+  permissions: readonly Permission[];
 }

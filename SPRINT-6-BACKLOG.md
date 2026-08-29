@@ -117,22 +117,24 @@ As an organization owner, I want to manage members so that I can control access.
 
 ---
 
-# 🔵 EPIC 31: Roles & Permissions
+# 🔵 EPIC 31: Roles & Permissions ✅
 
-## User Story 31.1
+## User Story 31.1 ✅
 
 As an organization owner, I want roles so that users only access features appropriate to their responsibilities.
 
+**Completed**: 2026-08-29 | lint ✅ typecheck ✅ build ✅ unit tests ✅ (static, code-defined role→permission map — no new Prisma model/migration; roles are fixed to the existing 4 values and not tenant-customizable).
+
 ### Tasks
 
-- [ ] Define role model
-- [ ] Define permission model
-- [ ] Define role-permission mapping
-- [ ] Define default roles
-- [ ] Create role guard
-- [ ] Create permission decorator
-- [ ] Integrate authorization into request lifecycle
-- [ ] Add tests
+- [x] Define role model — **already satisfied by Epic 30**'s `OrganizationRole` on `TenantMembership`
+- [x] Define permission model (`Permission` string union in `common/types/permission.type.ts`, mirroring `organization-role.type.ts`)
+- [x] Define role-permission mapping (`ROLE_PERMISSIONS: Record<OrganizationRole, readonly Permission[]>`; OWNER/ADMIN hold every permission, PROPERTY_MANAGER/STAFF hold none)
+- [x] Define default roles — **already satisfied by Epic 30**'s `ORGANIZATION_ROLES`
+- [x] Create role guard — folded into the existing `ClerkJwtGuard` (single enforcement point, consistent with how `@RequiresOrgRole` was added; no second guard class)
+- [x] Create permission decorator (`@RequiresPermission(...permissions)`, implies `@RequiresTenant()`)
+- [x] Integrate authorization into request lifecycle (`ClerkJwtGuard` derives `IRequestContext.permissions` from `orgRole` and enforces `requiredPermissions` metadata)
+- [x] Add tests (`clerk-jwt.guard.spec.ts` — new `@RequiresPermission()` describe block)
 
 ### Default Roles
 
@@ -148,20 +150,32 @@ As an organization owner, I want roles so that users only access features approp
 - Unauthorized operations return 403
 - Existing tenant isolation remains enforced
 
+### Notes
+
+- `@RequiresPermission()` is applied only to the new 31.2 route (`PATCH /organizations/members/:id/role`). The three routes already shipped in Epic 30 (`PATCH /organizations/me`, `POST /members/invite`, `DELETE /members/:id`) stay on `@RequiresOrgRole("OWNER","ADMIN")` unchanged — both decorators are valid, coexisting tools; no existing route was touched.
+- The four defined permissions (`organization:update`, `organization:members:invite`, `organization:members:remove`, `organization:members:role:update`) cover every action currently gated anywhere in the app — confirmed by grep that `@RequiresOrgRole` is used only in `organizations.controller.ts`. No speculative permissions were added for modules that don't gate by role today.
+
 ---
 
-## User Story 31.2
+## User Story 31.2 ✅
 
 As an organization owner, I want to assign roles to users.
 
+**Completed**: 2026-08-29 | lint ✅ typecheck ✅ build ✅ unit tests ✅
+
 ### Tasks
 
-- [ ] Create UpdateMemberRole use case
-- [ ] Create PATCH /organizations/members/:id/role endpoint
-- [ ] Validate allowed roles
-- [ ] Prevent owner self-demotion where unsafe
-- [ ] Add Swagger documentation
-- [ ] Add tests
+- [x] Create UpdateMemberRole use case
+- [x] Create PATCH /organizations/members/:id/role endpoint
+- [x] Validate allowed roles (`UpdateMemberRoleDto` — `@IsIn(ORGANIZATION_ROLES)`)
+- [x] Prevent owner self-demotion where unsafe (last-ACTIVE-OWNER conflict check, mirroring `RemoveOrganizationMemberUseCase`'s last-owner-removal guard)
+- [x] Add Swagger documentation
+- [x] Add tests
+
+### Notes
+
+- Reuses `outranksOrEquals` twice: once against the target's *current* role (an ADMIN cannot touch an OWNER, mirroring member removal) and once against the *requested* role (an ADMIN cannot grant OWNER, mirroring invitations) — so self-demotion is only reachable by an OWNER acting on their own membership, exactly where the last-owner check needs to apply.
+- Added `TenantMembershipRepository.updateRole(id, tenantId, role)`, returning the membership joined with identity fields (email/name) so the endpoint can respond without a second round trip — same `updateMany` → `findFirst` pattern as `markRemoved`/`reactivate`.
 
 ---
 
@@ -555,7 +569,7 @@ As a developer, I want critical business logic tested.
 
 - [x] Organization administration implemented (Epic 30)
 - [x] User invitations implemented (Epic 30)
-- [ ] Roles and permissions implemented
+- [x] Roles and permissions implemented (Epic 31)
 - [ ] Subscription plans implemented
 - [ ] Stripe Checkout implemented
 - [ ] Stripe webhook synchronization implemented

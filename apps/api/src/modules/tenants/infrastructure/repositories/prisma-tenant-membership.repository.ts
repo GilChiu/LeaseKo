@@ -110,6 +110,34 @@ export class PrismaTenantMembershipRepository
     return this.prisma.tenantMembership.findFirst({ where: { id, tenantId } });
   }
 
+  async updateRole(
+    id: string,
+    tenantId: string,
+    role: OrganizationRole,
+  ): Promise<TenantMembershipWithUser | null> {
+    const { count } = await this.prisma.tenantMembership.updateMany({
+      where: { id, tenantId },
+      data: { role },
+    });
+    if (count === 0) {
+      return null;
+    }
+    return this.prisma.tenantMembership.findFirst({
+      where: { id, tenantId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            clerkUserId: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+      },
+    });
+  }
+
   async findUserTenants(userId: string): Promise<TenantMembershipRecord[]> {
     return this.prisma.tenantMembership.findMany({ where: { userId } });
   }

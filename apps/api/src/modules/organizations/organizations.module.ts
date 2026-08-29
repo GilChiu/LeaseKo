@@ -8,6 +8,7 @@ import { InviteOrganizationMemberUseCase } from "./application/use-cases/invite-
 import { ListOrganizationMembersUseCase } from "./application/use-cases/list-organization-members.use-case";
 import { RemoveOrganizationMemberUseCase } from "./application/use-cases/remove-organization-member.use-case";
 import { SyncOrganizationUseCase } from "./application/use-cases/sync-organization.use-case";
+import { UpdateMemberRoleUseCase } from "./application/use-cases/update-member-role.use-case";
 import { UpdateOrganizationUseCase } from "./application/use-cases/update-organization.use-case";
 import { ClerkIdentityProviderGateway } from "./infrastructure/gateways/clerk-identity-provider.gateway";
 import { PrismaOrganizationInvitationRepository } from "./infrastructure/repositories/prisma-organization-invitation.repository";
@@ -44,6 +45,7 @@ import { OrganizationsController } from "./presentation/organizations.controller
     ListOrganizationMembersUseCase,
     RemoveOrganizationMemberUseCase,
     SyncOrganizationUseCase,
+    UpdateMemberRoleUseCase,
     UpdateOrganizationUseCase,
   ],
   exports: [ORGANIZATION_INVITATION_REPOSITORY],

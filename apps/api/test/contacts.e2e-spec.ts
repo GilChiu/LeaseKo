@@ -11,6 +11,7 @@ import { Request } from 'express';
 import request from 'supertest';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
 import { IRequestContext } from '../src/common/types/request-context.type';
+import { PERMISSIONS } from '../src/common/types/permission.type';
 import { DatabaseModule } from '../src/database/prisma/prisma.module';
 import { PrismaService } from '../src/database/prisma/prisma.service';
 import { ContactsModule } from '../src/modules/contacts/contacts.module';
@@ -36,6 +37,7 @@ class MockClerkGuard implements CanActivate {
       tenantContactId: null,
       role: 'landlord',
       orgRole: 'OWNER',
+      permissions: PERMISSIONS,
     };
     return true;
   }
