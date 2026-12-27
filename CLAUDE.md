@@ -1,7 +1,5 @@
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
-at specs/043-update-contact-api/plan.md
+No active SpecKit feature. (This block is rewritten by `/speckit-plan` only when SpecKit is used.)
 <!-- SPECKIT END -->
 
 # LeaseKo — Claude Code Context
@@ -29,19 +27,16 @@ Critical rules:
 5. `tenantId` comes from the verified JWT request context only — never from body, query, or header.
 6. `BACKLOG.md` is updated only after verified implementation (lint + typecheck + build + test pass).
 
-## SpecKit Workflow
+## Workflow
 
-This project uses [SpecKit](docs/speckit-workflow.md) for spec-driven development.
+The constitution applies to every change. SpecKit is **optional**: use it only when explicitly asked.
 
-Current feature being worked on: see `.specify/feature.json`
+Default flow:
+1. Implement directly, checking the change against the constitution (cite the principle when flagging a violation). For large or risky changes, agree on a short plan in chat first.
+2. Run `pnpm lint && pnpm typecheck && pnpm build && pnpm --filter @leaseKo/api test`
+3. Update `BACKLOG.md` / `SPRINT-*-BACKLOG.md` only after all checks pass
 
-Workflow order (do not skip steps):
-1. `/speckit-specify <description>` — define scope
-2. `/speckit-plan` — create technical plan (includes Constitution Check)
-3. Approve plan before proceeding
-4. `/speckit-implement` — implement only after plan is approved
-5. Run `pnpm lint && pnpm typecheck && pnpm build && pnpm --filter @leaseKo/api test`
-6. Update `BACKLOG.md` only after all checks pass
+Optional SpecKit flow ([docs](docs/speckit-workflow.md)): `/speckit-specify` → `/speckit-plan` → approve → `/speckit-implement` → checks → backlog.
 
 ## Key Directories
 

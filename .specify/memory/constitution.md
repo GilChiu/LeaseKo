@@ -1,5 +1,17 @@
 <!--
 SYNC IMPACT REPORT
+Version: 1.0.0 → 1.1.0 (2026-11-20)
+Modified Principles:
+  - IX. Asynchronous Processing — queue transport made infrastructure-agnostic
+    (was BullMQ-specific); added rule that application code enqueues via a port.
+Modified Sections:
+  - Governance/Compliance — SpecKit Constitution Check is no longer the only
+    compliance path; non-SpecKit changes state justified violations in the PR/commit.
+Rationale: planned move to Supabase + Vercel (serverless, no long-running workers);
+SpecKit made optional for day-to-day work.
+-->
+<!--
+PREVIOUS REPORT
 Version: (none) → 1.0.0 (initial creation from template)
 Modified Principles: N/A — initial creation
 Added Sections:
@@ -126,10 +138,14 @@ ensures the contract is always explicit and machine-readable.
 ### IX. Asynchronous Processing
 
 All operations that are not synchronously required for the HTTP response MUST be
-offloaded to BullMQ queues. This includes emails, notifications, payment
+offloaded to a job queue. This includes emails, notifications, payment
 processing, scheduled jobs, and heavy computations.
 
-Every BullMQ job payload MUST include `tenantId` and `userId`. Jobs MUST be
+The queue and scheduler transport (e.g. BullMQ, an HTTP-callback queue such as
+Upstash QStash, platform cron) is an infrastructure detail. Application code MUST
+enqueue through a port/interface and MUST NOT import a queue library directly.
+
+Every job payload MUST include `tenantId` and `userId`. Jobs MUST be
 idempotent. Separate queues MUST be used per domain where workloads differ in
 priority or scale.
 
@@ -197,8 +213,10 @@ be resolved in favour of the constitution or escalated for amendment.
 bump according to semver rules (MAJOR for removals/redefinitions, MINOR for
 additions, PATCH for clarifications), and update of the Last Amended date.
 
-**Compliance**: All pull requests MUST verify compliance with the Constitution
-Check gates defined in the plan template before implementation begins. Violations
-MUST be documented in the Complexity Tracking section of plan.md with justification.
+**Compliance**: Every change MUST comply with this constitution, whether or not
+it goes through SpecKit. When SpecKit is used, compliance is verified via the
+Constitution Check gates in the plan template and violations are documented in
+the Complexity Tracking section of plan.md. Without SpecKit, any justified
+violation MUST be stated explicitly in the change description (PR or commit).
 
-**Version**: 1.0.0 | **Ratified**: 2026-05-01 | **Last Amended**: 2026-05-01
+**Version**: 1.1.0 | **Ratified**: 2026-05-01 | **Last Amended**: 2026-11-20
