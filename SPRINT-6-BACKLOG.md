@@ -197,7 +197,7 @@ As an organization owner, I want to choose a subscription plan so that I can use
 - [x] Add tenantId relation (1:1, `onDelete: Cascade`)
 - [x] Add Stripe customer ID
 - [x] Add Stripe subscription ID
-- [ ] Create Prisma migration — **deferred**: no DB running, and the migration history has been drifted since Epic 17 (see Notes)
+- [x] Create Prisma migration (`20261227100000_catch_up_epics_18_to_32`, applied to the Supabase dev project 2026-12-27)
 - [x] Define subscription domain entity
 - [x] Define repository interface (`SUBSCRIPTION_REPOSITORY`, plus `STRIPE_WEBHOOK_EVENT_REPOSITORY` for idempotency)
 - [x] Implement Prisma subscription repository
@@ -218,7 +218,7 @@ As an organization owner, I want to choose a subscription plan so that I can use
 - **Action required before the API will start**: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, and `STRIPE_PRICE_PRO` are Joi-`required` (same treatment as `CLERK_SECRET_KEY`), so `.env` must define them or boot fails at startup validation.
 - Plan tiers are FREE / STARTER / GROWTH / PRO. **FREE is the fallback for any tenant with no subscription row** and is not purchasable. Limits are ordinary config in `plan.entity.ts` — adjust the numbers there, nothing else changes.
 - `PAST_DUE` intentionally retains paid limits as a grace period; `CANCELED`/`INCOMPLETE` fall back to FREE.
-- Prisma migration drift is pre-existing and wider than this epic: no migration folder has been added since Epic 17's `create_invoices`, so `Payment`, `MaintenanceRequest`, `TenantUser`, `Document`, `Notification`, and `OrganizationInvitation` are also unmigrated. The first `prisma migrate dev` against a live DB will need to capture all of it at once.
+- **Resolved 2026-12-27** by `20261227100000_catch_up_epics_18_to_32` (plus `20261227100100_enable_row_level_security`); `prisma migrate diff` reports no drift. Original note: Prisma migration drift is pre-existing and wider than this epic: no migration folder has been added since Epic 17's `create_invoices`, so `Payment`, `MaintenanceRequest`, `TenantUser`, `Document`, `Notification`, and `OrganizationInvitation` are also unmigrated. The first `prisma migrate dev` against a live DB will need to capture all of it at once.
 
 ---
 
