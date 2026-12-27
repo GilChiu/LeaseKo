@@ -1,4 +1,7 @@
-import { Job } from 'bullmq';
+import {
+  JobHandlerRegistry,
+  JobMessage,
+} from '../../../common/jobs/job-handler.registry';
 import { NotificationsProcessor } from './notifications.processor';
 import { InvoiceRepository } from '../../invoices/application/repositories/invoice.repository';
 import { LeaseRepository } from '../../leases/application/repositories/lease.repository';
@@ -22,8 +25,8 @@ const contact = {
   updatedAt: new Date(),
 };
 
-function makeJob(name: string, data: unknown): Job {
-  return { name, data } as unknown as Job;
+function makeJob(name: string, data: unknown): JobMessage {
+  return { name, data };
 }
 
 describe('NotificationsProcessor', () => {
@@ -56,6 +59,7 @@ describe('NotificationsProcessor', () => {
       contacts,
       notifications,
       notificationService,
+      new JobHandlerRegistry(),
     );
   });
 

@@ -1,7 +1,7 @@
 /**
  * Queue and job names — shared by producers (use cases, via the JobQueue port)
  * and consumers (infrastructure processors). Transport-agnostic: these are
- * plain strings, not tied to BullMQ or any other queue implementation.
+ * plain strings, not tied to any queue implementation.
  */
 
 /** Outbound notification jobs (Epic 26). */

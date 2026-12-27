@@ -2,7 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { appConfig } from "./common/config/app.config";
 import { databaseConfig } from "./common/config/database.config";
-import { redisConfig } from "./common/config/redis.config";
+import { queueConfig } from "./common/config/queue.config";
 import { clerkConfig } from "./common/config/clerk.config";
 import { storageConfig } from "./common/config/storage.config";
 import { emailConfig } from "./common/config/email.config";
@@ -16,7 +16,7 @@ import { TenantsModule } from "./modules/tenants/tenants.module";
 import { UsersModule } from "./modules/users/users.module";
 import { TenantContextModule } from "./modules/tenant-context/tenant-context.module";
 import { DatabaseModule } from "./database/prisma/prisma.module";
-import { QueuesModule } from "./queues/bullmq/bullmq.module";
+import { QueuesModule } from "./queues/queues.module";
 import { PropertiesModule } from "./modules/properties/properties.module";
 import { UnitsModule } from "./modules/units/units.module";
 import { ContactsModule } from "./modules/contacts/contacts.module";
@@ -40,7 +40,7 @@ import { BillingModule } from "./modules/billing/billing.module";
       load: [
         appConfig,
         databaseConfig,
-        redisConfig,
+        queueConfig,
         clerkConfig,
         storageConfig,
         emailConfig,

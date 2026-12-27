@@ -1,6 +1,9 @@
-import { Inject, Logger } from '@nestjs/common';
-import { Processor, WorkerHost } from '@nestjs/bullmq';
-import { Job } from 'bullmq';
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  JobHandler,
+  JobHandlerRegistry,
+  JobMessage,
+} from '../../../common/jobs/job-handler.registry';
 import {
   NOTIFICATIONS_QUEUE,
   NOTIFICATION_JOBS,
@@ -63,8 +66,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * notification already exists since the start of the day, so cron re-runs and
  * job retries don't produce duplicate emails.
  */
-@Processor(NOTIFICATIONS_QUEUE)
-export class NotificationsProcessor extends WorkerHost {
+@Injectable()
+export class NotificationsProcessor implements JobHandler, OnModuleInit {
   private readonly logger = new Logger(NotificationsProcessor.name);
 
   constructor(
@@ -79,11 +82,14 @@ export class NotificationsProcessor extends WorkerHost {
     @Inject(NOTIFICATION_REPOSITORY)
     private readonly notifications: NotificationRepository,
     private readonly notificationService: NotificationService,
-  ) {
-    super();
+    private readonly registry: JobHandlerRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register(NOTIFICATIONS_QUEUE, this);
   }
 
-  async process(job: Job): Promise<void> {
+  async process(job: JobMessage): Promise<void> {
     switch (job.name) {
       case NOTIFICATION_JOBS.invoiceReminder:
         return this.handleInvoiceReminder(job.data as InvoiceReminderJob);

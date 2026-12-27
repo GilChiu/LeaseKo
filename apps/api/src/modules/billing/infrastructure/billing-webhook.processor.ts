@@ -1,6 +1,9 @@
-import { Inject, Logger } from "@nestjs/common";
-import { Processor, WorkerHost } from "@nestjs/bullmq";
-import { Job } from "bullmq";
+import { Inject, Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import {
+  JobHandler,
+  JobHandlerRegistry,
+  JobMessage,
+} from "../../../common/jobs/job-handler.registry";
 import {
   BILLING_JOBS,
   BILLING_QUEUE,
@@ -21,14 +24,14 @@ import { UpsertSubscriptionFromStripeEventUseCase } from "../application/use-cas
  * Stripe events to the local Subscription row.
  *
  * Idempotency (constitution): every event id is checked against the ledger
- * before any write, so Stripe's at-least-once delivery and BullMQ retries can
+ * before any write, so Stripe's at-least-once delivery and queue retries can
  * both re-deliver an event without corrupting subscription state.
  *
  * The signature was already verified before enqueueing — this worker never sees
  * an unverified payload.
  */
-@Processor(BILLING_QUEUE)
-export class BillingWebhookProcessor extends WorkerHost {
+@Injectable()
+export class BillingWebhookProcessor implements JobHandler, OnModuleInit {
   private readonly logger = new Logger(BillingWebhookProcessor.name);
 
   constructor(
@@ -37,16 +40,19 @@ export class BillingWebhookProcessor extends WorkerHost {
     @Inject(PAYMENT_GATEWAY)
     private readonly payments: PaymentGateway,
     private readonly upsertSubscription: UpsertSubscriptionFromStripeEventUseCase,
-  ) {
-    super();
+    private readonly registry: JobHandlerRegistry,
+  ) {}
+
+  onModuleInit(): void {
+    this.registry.register(BILLING_QUEUE, this);
   }
 
-  async process(job: Job<BillingWebhookJobData>): Promise<void> {
+  async process(job: JobMessage): Promise<void> {
     if (job.name !== BILLING_JOBS.processWebhookEvent) {
       return;
     }
 
-    const { tenantId, event } = job.data;
+    const { tenantId, event } = job.data as BillingWebhookJobData;
 
     if (await this.events.existsByStripeEventId(event.stripeEventId)) {
       this.logger.debug(

@@ -47,7 +47,8 @@ import { ListDocumentsQueryDto } from './dto/list-documents-query.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { PaginatedDocumentsResponseDto } from './dto/paginated-documents-response.dto';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+// Vercel rejects request bodies over 4.5 MB, including multipart overhead.
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4 MB
 const ALLOWED_MIME = /^(application\/pdf|image\/png|image\/jpeg)$/;
 
 @ApiTags('Documents')

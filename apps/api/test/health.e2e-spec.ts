@@ -9,7 +9,7 @@ import { HealthModule } from "../src/modules/health/health.module";
  * Minimal e2e test for GET /api/v1/health.
  *
  * Uses a minimal test module (ConfigModule + HealthModule only) —
- * no Prisma, Redis, BullMQ, or Clerk initialization required.
+ * no Prisma, queue, or Clerk initialization required.
  * No Docker needed to run this test.
  */
 describe("HealthController (e2e)", () => {

@@ -1,4 +1,7 @@
-import { Job } from "bullmq";
+import {
+  JobHandlerRegistry,
+  JobMessage,
+} from "../../../common/jobs/job-handler.registry";
 import { BillingWebhookProcessor } from "./billing-webhook.processor";
 import { PaymentGateway } from "../application/gateways/payment-gateway.gateway";
 import { StripeWebhookEventRepository } from "../application/repositories/stripe-webhook-event.repository";
@@ -15,14 +18,16 @@ import { BILLING_JOBS } from "../../../common/jobs/job-names";
  * - Repository, gateway, and use case are mocked entirely.
  *
  * Idempotency is the headline invariant: Stripe delivers at least once and
- * BullMQ retries, so re-delivery must not corrupt subscription state.
+ * the queue retries, so re-delivery must not corrupt subscription state.
  */
 
-function job(data: BillingWebhookJobData): Job<BillingWebhookJobData> {
+function job(
+  data: BillingWebhookJobData,
+): JobMessage<BillingWebhookJobData> {
   return {
     name: BILLING_JOBS.processWebhookEvent,
     data,
-  } as Job<BillingWebhookJobData>;
+  };
 }
 
 const snapshot = {
@@ -60,6 +65,7 @@ describe("BillingWebhookProcessor", () => {
       mockEvents,
       mockPayments,
       mockUpsert,
+      new JobHandlerRegistry(),
     );
   });
 
@@ -233,7 +239,7 @@ describe("BillingWebhookProcessor", () => {
           ...snapshot,
         },
       },
-    } as unknown as Job<BillingWebhookJobData>;
+    } as unknown as JobMessage<BillingWebhookJobData>;
 
     await processor.process(foreign);
 

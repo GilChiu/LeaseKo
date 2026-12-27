@@ -8,7 +8,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "inputs": ["src/**/*.ts", "src/**/*.tsx", "tsconfig.json"],
+      "env": ["CLERK_SECRET_KEY", "NEXT_PUBLIC_*"],
       "cache": true
     },
     "lint": {

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  RawBodyRequest,
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -13,8 +14,16 @@ import { REQUIRED_ORG_ROLES_KEY } from "../decorators/requires-org-role.decorato
 import { REQUIRED_PERMISSIONS_KEY } from "../decorators/requires-permission.decorator";
 import { IS_TENANT_REQUIRED_KEY } from "../decorators/requires-tenant.decorator";
 import { IS_TENANT_PORTAL_KEY } from "../decorators/tenant-portal.decorator";
+import {
+  SYSTEM_CALLBACK_KEY,
+  SystemCallbackKind,
+} from "../decorators/system-callback.decorator";
 import { IS_USER_ONLY_KEY } from "../decorators/user-only.decorator";
 import { VerifyClerkTokenUseCase } from "../../modules/auth/application/verify-clerk-token.use-case";
+import {
+  SYSTEM_CALLBACK_VERIFIER,
+  SystemCallbackVerifier,
+} from "./system-callback-verifier.port";
 import { IRequestContext } from "../types/request-context.type";
 import { OrganizationRole } from "../types/organization-role.type";
 import { Permission, ROLE_PERMISSIONS } from "../types/permission.type";
@@ -42,9 +51,27 @@ export class ClerkJwtGuard implements CanActivate {
     private readonly tenantUserRepository: TenantUserRepository,
     @Inject(TENANT_MEMBERSHIP_REPOSITORY)
     private readonly membershipRepository: TenantMembershipRepository,
+    @Inject(SYSTEM_CALLBACK_VERIFIER)
+    private readonly systemCallbacks: SystemCallbackVerifier,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    // Machine callers (QStash, cron) hold no Clerk JWT. Checked first so that no
+    // other decorator can loosen it.
+    const systemCallback = this.reflector.getAllAndOverride<
+      SystemCallbackKind | undefined
+    >(SYSTEM_CALLBACK_KEY, [context.getHandler(), context.getClass()]);
+
+    if (systemCallback) {
+      const callback = context
+        .switchToHttp()
+        .getRequest<RawBodyRequest<Request>>();
+      if (!(await this.systemCallbacks.verify(systemCallback, callback))) {
+        throw new UnauthorizedException();
+      }
+      return true;
+    }
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),

@@ -66,7 +66,7 @@ All backend services run as Docker containers defined in `infra/docker-compose.y
 | Service    | Image                | Port | Purpose                 |
 | ---------- | -------------------- | ---- | ----------------------- |
 | `postgres` | `postgres:16-alpine` | 5432 | Primary database        |
-| `redis`    | `redis:7-alpine`     | 6379 | Queue broker (BullMQ)   |
+| `redis`    | `redis:7-alpine`     | 6379 | Unused (jobs: QStash)   |
 | `adminer`  | `adminer:4`          | 8080 | Database GUI (dev only) |
 
 ### Adminer Login
@@ -88,12 +88,11 @@ The backend reads these from `apps/api/.env` (copy from `apps/api/.env.example`)
 | Variable       | Local Default                                           | Required |
 | -------------- | ------------------------------------------------------- | -------- |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/leaseKo` | Yes      |
-| `REDIS_URL`    | `redis://localhost:6379`                                | Yes      |
 | `FRONTEND_URL` | `http://localhost:3000`                                 | Yes      |
 | `PORT`         | `3001`                                                  | No       |
 | `NODE_ENV`     | `development`                                           | No       |
 
-The backend fails fast at startup if `DATABASE_URL` or `REDIS_URL` is missing.
+The backend fails fast at startup if a required variable is missing (see `apps/api/.env.example`).
 
 ### Troubleshooting
 
@@ -111,7 +110,6 @@ Then update `apps/api/.env` to match:
 
 ```bash
 DATABASE_URL=postgresql://postgres:postgres@localhost:5433/leaseKo
-REDIS_URL=redis://localhost:6380
 ```
 
 **Backend fails with `"DATABASE_URL" is required`**
@@ -148,7 +146,7 @@ docker compose -f infra/docker-compose.yml --env-file infra/.env.docker logs -f 
 
 | Feature     | Description                                                                                                       |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- |
-| Feature 008 | BullMQ Queues — `REDIS_URL` connects queue workers to Redis; every job payload must include `tenantId` + `userId` |
+| Deployment | See [docs/deployment-vercel.md](docs/deployment-vercel.md) |
 | Feature 009 | Tenant-Aware Request Context — `tenantId` extracted from Clerk JWT `o.id` claim; `@RequiresTenant()` enforces org session; ready for Prisma row-level isolation |
 
 ## Clerk Authentication

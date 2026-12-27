@@ -3,8 +3,8 @@ import type { QueueName } from "./job-names";
 /**
  * JobQueue port — the only way application code hands work to the background.
  *
- * Constitution IX (v1.1.0): the queue transport (BullMQ today; QStash /
- * platform cron planned) is an infrastructure detail. Use cases inject
+ * Constitution IX (v1.1.0): the queue transport (QStash in
+ * production, in-process locally) is an infrastructure detail. Use cases inject
  * JOB_QUEUE and MUST NOT import a queue library directly.
  */
 export const JOB_QUEUE = Symbol("JOB_QUEUE");

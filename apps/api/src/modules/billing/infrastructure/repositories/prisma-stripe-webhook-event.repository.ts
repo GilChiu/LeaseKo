@@ -17,7 +17,7 @@ import {
  * Error normalization:
  * - P2002 on stripe_event_id means a concurrent worker recorded the same event
  *   first. That is the exact state we want, so it is swallowed rather than
- *   failing the job and provoking a BullMQ retry.
+ *   failing the job and provoking a queue retry.
  */
 @Injectable()
 export class PrismaStripeWebhookEventRepository

@@ -41,7 +41,7 @@ apps/api/src/
 │   └── prisma/               ← PrismaService, DatabaseModule (@Global)
 │
 └── queues/
-    └── bullmq/               ← QueuesModule (BullMQ integration)
+    └── queues.module.ts      ← QueuesModule (QStash / in-process adapters)
 ```
 
 ---
@@ -74,7 +74,7 @@ modules/{module-name}/
 |---|---|---|---|
 | **Domain** | `domain/` | Entities, value objects, domain rules, domain errors, domain constants | NestJS decorators, `@prisma/client`, `PrismaService`, HTTP objects, external SDKs |
 | **Application** | `application/` | Use cases, repository interfaces, DI tokens, application types, orchestration | `PrismaService`, `@prisma/client`, `@Get`/`@Post` controller decorators, `Request`/`Response` HTTP types |
-| **Infrastructure** | `infrastructure/` | Prisma repositories, Clerk adapter, Redis/BullMQ adapters, external API clients | Controller decorators, direct DTO HTTP decorators |
+| **Infrastructure** | `infrastructure/` | Prisma repositories, Clerk adapter, queue and storage adapters, external API clients | Controller decorators, direct DTO HTTP decorators |
 | **Presentation** | `presentation/` | Controllers, DTOs, Swagger decorators, route-level validation | `PrismaService`, direct repository classes, business logic |
 
 ### Quick layer placement rules
@@ -337,7 +337,7 @@ All backend configuration is loaded, validated, and typed in `apps/api/src/commo
 |---|---|---|---|
 | `app` | `AppConfig` | `common/config/app.config.ts` | `main.ts` (port, frontendUrl, nodeEnv) |
 | `database` | `DatabaseConfig` | `common/config/database.config.ts` | Startup validation — Prisma reads `DATABASE_URL` directly via schema |
-| `redis` | `RedisConfig` | `common/config/redis.config.ts` | `QueuesModule` (future BullMQ) |
+| `queue` | `QueueConfig` | `common/config/queue.config.ts` | `QueuesModule` |
 | `clerk` | `ClerkConfig` | `common/config/clerk.config.ts` | `ClerkTokenVerifierService` |
 
 ### Environment Variable Reference
@@ -348,7 +348,7 @@ All backend configuration is loaded, validated, and typed in `apps/api/src/commo
 | `PORT` | `app.port` | No | `3001` |
 | `FRONTEND_URL` | `app.frontendUrl` | **Yes** | — |
 | `DATABASE_URL` | `database.url` | **Yes** | — |
-| `REDIS_URL` | `redis.url` | **Yes** | — |
+| `QUEUE_DRIVER` | `queue.driver` | Production only | `inprocess` |
 | `CLERK_SECRET_KEY` | `clerk.secretKey` | **Yes** | — |
 | `CLERK_JWKS_URL` | `clerk.jwksUrl` | No | `undefined` |
 | `CLERK_ISSUER` | `clerk.issuer` | No | `undefined` |
@@ -361,19 +361,19 @@ Inject `ConfigService` and access the typed namespace:
 ```typescript
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { RedisConfig } from '../../../common/config/redis.config';
+import type { QueueConfig } from '../../../common/config/queue.config';
 
 @Injectable()
 export class MyQueueService {
   constructor(private readonly config: ConfigService) {}
 
-  private getRedisUrl(): string {
-    return this.config.getOrThrow<string>('redis.url');
+  private getDriver(): string {
+    return this.config.getOrThrow<string>('queue.driver');
   }
 
   // Or get the full typed object:
-  private getRedisConfig(): RedisConfig {
-    return this.config.getOrThrow<RedisConfig>('redis');
+  private getQueueConfig(): QueueConfig {
+    return this.config.getOrThrow<QueueConfig>('queue');
   }
 }
 ```

@@ -10,6 +10,7 @@ import { TenantRepository } from "../../modules/tenants/application/repositories
 import { TenantMembershipRepository } from "../../modules/tenants/application/repositories/tenant-membership.repository";
 import { TenantUserRepository } from "../../modules/tenant-portal/application/repositories/tenant-user.repository";
 import { IRequestContext } from "../types/request-context.type";
+import { SYSTEM_CALLBACK_KEY } from "../decorators/system-callback.decorator";
 import { IS_PUBLIC_KEY } from "../decorators/public.decorator";
 import { IS_USER_ONLY_KEY } from "../decorators/user-only.decorator";
 import { IS_TENANT_REQUIRED_KEY } from "../decorators/requires-tenant.decorator";
@@ -61,6 +62,7 @@ let mockReflector: { getAllAndOverride: jest.Mock };
 let mockVerifyClerkToken: { execute: jest.Mock };
 let mockTenantRepository: { findByClerkOrgId: jest.Mock };
 let mockTenantUserRepository: { findActiveByClerkUserId: jest.Mock };
+let mockSystemCallbacks: { verify: jest.Mock };
 let mockMembershipRepository: { findActiveRoleByClerkUserId: jest.Mock };
 
 const MOCK_INTERNAL_TENANT_ID = "internal-uuid-tenant-123";
@@ -96,16 +98,44 @@ beforeEach(() => {
   mockMembershipRepository = {
     findActiveRoleByClerkUserId: jest.fn().mockResolvedValue("OWNER"),
   };
+  mockSystemCallbacks = { verify: jest.fn().mockResolvedValue(false) };
   guard = new ClerkJwtGuard(
     mockReflector as unknown as Reflector,
     mockVerifyClerkToken as unknown as VerifyClerkTokenUseCase,
     mockTenantRepository as unknown as TenantRepository,
     mockTenantUserRepository as unknown as TenantUserRepository,
     mockMembershipRepository as unknown as TenantMembershipRepository,
+    mockSystemCallbacks,
   );
 });
 
 describe("ClerkJwtGuard", () => {
+  describe("@SystemCallback() route", () => {
+    beforeEach(() => {
+      mockReflector.getAllAndOverride.mockImplementation((key: string) =>
+        key === SYSTEM_CALLBACK_KEY ? "qstash" : key === IS_PUBLIC_KEY,
+      );
+    });
+
+    it("rejects an unverified caller, even if also marked public", async () => {
+      await expect(
+        guard.canActivate(createMockContext({ authorization: "Bearer jwt" })),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockVerifyClerkToken.execute).not.toHaveBeenCalled();
+    });
+
+    it("allows a verified caller without a Clerk token", async () => {
+      mockSystemCallbacks.verify.mockResolvedValue(true);
+      await expect(guard.canActivate(createMockContext({}))).resolves.toBe(
+        true,
+      );
+      expect(mockSystemCallbacks.verify).toHaveBeenCalledWith(
+        "qstash",
+        expect.anything(),
+      );
+    });
+  });
+
   describe("@Public() route", () => {
     it("returns true without calling the token verifier", async () => {
       setMetadata({ [IS_PUBLIC_KEY]: true });

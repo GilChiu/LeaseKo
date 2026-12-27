@@ -111,9 +111,9 @@ const mockTenantsRepo: jest.Mocked<ITenantsRepository> = {
 }
 ```
 
-### External Services (Redis, BullMQ)
+### External Services (QStash, S3)
 
-Mock at the service interface level via `jest.fn()`. Never import real ioredis or BullMQ workers in unit tests.
+Mock at the service interface level via `jest.fn()`. Never call the real services in unit tests.
 
 ---
 

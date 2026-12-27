@@ -1,6 +1,4 @@
 import { Module } from "@nestjs/common";
-import { BullModule } from "@nestjs/bullmq";
-import { BILLING_QUEUE } from "../../common/jobs/job-names";
 import { TenantsModule } from "../tenants/tenants.module";
 import { PAYMENT_GATEWAY } from "./application/gateways/payment-gateway.gateway";
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from "./application/repositories/stripe-webhook-event.repository";
@@ -34,7 +32,7 @@ import { BillingWebhookController } from "./presentation/billing-webhook.control
  * - Controllers MUST NOT inject PrismaService or a repository implementation.
  */
 @Module({
-  imports: [TenantsModule, BullModule.registerQueue({ name: BILLING_QUEUE })],
+  imports: [TenantsModule],
   controllers: [BillingController, BillingWebhookController],
   providers: [
     {
