@@ -55,6 +55,7 @@ model Tenant {
   documents           Document[]
   notifications       Notification[]
   invitations         OrganizationInvitation[]
+  subscription        Subscription?
 
   @@map("tenants")
 }
@@ -481,4 +482,66 @@ model Notification {
   @@index([tenantContactId])
   @@index([relatedType, relatedId])
   @@map("notifications")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BILLING (Epic 32)
+//
+// Stripe is the billing source of truth; these tables mirror its state locally
+// so authorization/limit checks never require an outbound Stripe call.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Subscription plan tier. FREE is the fallback for a tenant that has never
+/// checked out — it is never sold, so it has no Stripe Price ID.
+enum PlanTier {
+  FREE
+  STARTER
+  GROWTH
+  PRO
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+/// A tenant's Stripe subscription. One row per organization, created by the
+/// checkout.session.completed webhook — absence of a row means the FREE tier.
+model Subscription {
+  id                   String             @id @default(uuid())
+  tenantId             String             @unique @map("tenant_id")
+  stripeCustomerId     String             @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  planTier             PlanTier           @default(FREE) @map("plan_tier")
+  status               SubscriptionStatus
+  stripePriceId        String?            @map("stripe_price_id")
+  currentPeriodStart   DateTime?          @map("current_period_start")
+  currentPeriodEnd     DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  canceledAt           DateTime?          @map("canceled_at")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([stripeCustomerId])
+  @@map("subscriptions")
+}
+
+/// Idempotency ledger for processed Stripe webhook events. Deliberately has NO
+/// Tenant relation: it must also record events skipped because no Subscription
+/// matched the Stripe customer, where the tenant is unknown.
+model StripeWebhookEvent {
+  id            String   @id @default(uuid())
+  stripeEventId String   @unique @map("stripe_event_id")
+  eventType     String   @map("event_type")
+  tenantId      String?  @map("tenant_id")
+  processedAt   DateTime @default(now()) @map("processed_at")
+
+  @@index([tenantId])
+  @@map("stripe_webhook_events")
 }

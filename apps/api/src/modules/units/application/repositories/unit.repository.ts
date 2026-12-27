@@ -47,6 +47,13 @@ export interface UnitRepository {
   ): Promise<PagedUnits>;
 
   /**
+   * Count ALL Units belonging to a tenant, across every property.
+   * Used for subscription plan-limit checks before creating a new Unit —
+   * deliberately tenant-wide, unlike findManyByProperty's property scope.
+   */
+  countByTenant(tenantId: string): Promise<number>;
+
+  /**
    * Find a single Unit by its ID, scoped to a tenant.
    * Returns null if the record does not exist or belongs to a different tenant.
    * Both cases are intentionally indistinguishable.

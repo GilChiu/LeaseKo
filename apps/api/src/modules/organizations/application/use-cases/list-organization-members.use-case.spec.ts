@@ -51,6 +51,7 @@ describe("ListOrganizationMembersUseCase", () => {
     findTenantUsers: jest.fn(),
     findActiveMembersWithUser: jest.fn(),
     countActiveByRole: jest.fn(),
+    countActive: jest.fn(),
   };
 
   let useCase: ListOrganizationMembersUseCase;

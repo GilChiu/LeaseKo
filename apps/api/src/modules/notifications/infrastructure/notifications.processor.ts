@@ -4,7 +4,7 @@ import { Job } from 'bullmq';
 import {
   NOTIFICATIONS_QUEUE,
   NOTIFICATION_JOBS,
-} from '../../../queues/bullmq/bullmq.module';
+} from '../../../common/jobs/job-names';
 import {
   INVOICE_REPOSITORY,
   InvoiceRepository,

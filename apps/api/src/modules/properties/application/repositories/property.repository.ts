@@ -50,6 +50,12 @@ export interface PropertyRepository {
   ): Promise<PagedProperties>;
 
   /**
+   * Count a tenant's active (non-deleted) Properties.
+   * Used for subscription plan-limit checks before creating a new Property.
+   */
+  countByTenant(tenantId: string): Promise<number>;
+
+  /**
    * Find a single active Property by its ID, scoped to a tenant.
    * Returns null if the record does not exist, belongs to a different tenant,
    * or has been soft-deleted. These cases are intentionally indistinguishable.

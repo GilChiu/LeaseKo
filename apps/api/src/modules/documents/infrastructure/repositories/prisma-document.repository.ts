@@ -88,6 +88,15 @@ export class PrismaDocumentRepository implements DocumentRepository {
     return { items: records.map((r) => this.toEntity(r)), total };
   }
 
+  async sumSizeByTenant(tenantId: string): Promise<number> {
+    const result = await this.prisma.document.aggregate({
+      where: { ...tenantFilter(tenantId), deletedAt: null },
+      _sum: { size: true },
+    });
+    // _sum.size is null when the tenant has no matching documents.
+    return result._sum.size ?? 0;
+  }
+
   async softDelete(id: string, tenantId: string): Promise<Document | null> {
     const record = await this.prisma.document.findFirst({
       where: { id, ...tenantFilter(tenantId), deletedAt: null },

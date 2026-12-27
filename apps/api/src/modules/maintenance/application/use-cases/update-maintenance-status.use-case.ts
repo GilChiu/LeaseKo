@@ -1,10 +1,9 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
-import { Queue } from 'bullmq';
 import {
   NOTIFICATIONS_QUEUE,
   NOTIFICATION_JOBS,
-} from '../../../../queues/bullmq/bullmq.module';
+} from '../../../../common/jobs/job-names';
+import { JOB_QUEUE, JobQueue } from '../../../../common/jobs/job-queue.port';
 import {
   MAINTENANCE_REQUEST_REPOSITORY,
   MaintenanceRequestRepository,
@@ -27,8 +26,8 @@ export class UpdateMaintenanceStatusUseCase {
   constructor(
     @Inject(MAINTENANCE_REQUEST_REPOSITORY)
     private readonly maintenanceRequests: MaintenanceRequestRepository,
-    @InjectQueue(NOTIFICATIONS_QUEUE)
-    private readonly notificationsQueue: Queue,
+    @Inject(JOB_QUEUE)
+    private readonly jobs: JobQueue,
   ) {}
 
   async execute(
@@ -47,12 +46,16 @@ export class UpdateMaintenanceStatusUseCase {
     // Best-effort: notify the renter of the status change. A queue failure must
     // never fail the status update itself (Epic 26.2).
     try {
-      await this.notificationsQueue.add(NOTIFICATION_JOBS.maintenanceUpdate, {
-        tenantId: request.tenantId,
-        maintenanceRequestId: request.id,
-        unitId: request.unitId,
-        status: request.status,
-      });
+      await this.jobs.enqueue(
+        NOTIFICATIONS_QUEUE,
+        NOTIFICATION_JOBS.maintenanceUpdate,
+        {
+          tenantId: request.tenantId,
+          maintenanceRequestId: request.id,
+          unitId: request.unitId,
+          status: request.status,
+        },
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       this.logger.warn(

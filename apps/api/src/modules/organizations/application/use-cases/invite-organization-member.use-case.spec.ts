@@ -8,7 +8,9 @@ import { InviteOrganizationMemberUseCase } from "./invite-organization-member.us
 import { IdentityProviderGateway } from "../gateways/identity-provider.gateway";
 import { OrganizationInvitationRepository } from "../repositories/organization-invitation.repository";
 import { TenantRepository } from "../../../tenants/application/repositories/tenant.repository";
+import { TenantMembershipRepository } from "../../../tenants/application/repositories/tenant-membership.repository";
 import { OrganizationInvitation } from "../../domain/entities/organization-invitation.entity";
+import { SubscriptionLimitService } from "../../../billing/application/services/subscription-limit.service";
 
 /**
  * Unit tests for InviteOrganizationMemberUseCase.
@@ -73,6 +75,14 @@ describe("InviteOrganizationMemberUseCase", () => {
     sendOrganizationInvitation: jest.fn(),
   };
 
+  const mockMemberships = {
+    countActive: jest.fn(),
+  } as unknown as TenantMembershipRepository;
+
+  const mockLimits = {
+    assertCanAddMember: jest.fn(),
+  } as unknown as SubscriptionLimitService;
+
   let useCase: InviteOrganizationMemberUseCase;
 
   beforeEach(() => {
@@ -86,10 +96,14 @@ describe("InviteOrganizationMemberUseCase", () => {
     ).mockResolvedValue({ id: "orginv_1" });
     (mockInvitations.create as jest.Mock).mockResolvedValue(invitation);
 
+    (mockMemberships.countActive as jest.Mock).mockResolvedValue(0);
+
     useCase = new InviteOrganizationMemberUseCase(
       mockTenants,
       mockInvitations,
       mockIdentityProvider,
+      mockMemberships,
+      mockLimits,
     );
   });
 
@@ -195,5 +209,34 @@ describe("InviteOrganizationMemberUseCase", () => {
     (mockInvitations.create as jest.Mock).mockRejectedValueOnce(repoError);
 
     await expect(useCase.execute(validInput)).rejects.toBe(repoError);
+  });
+
+  describe("subscription member limits", () => {
+    it("checks the organization's active member count against its plan", async () => {
+      (mockMemberships.countActive as jest.Mock).mockResolvedValueOnce(4);
+
+      await useCase.execute(validInput);
+
+      expect(mockMemberships.countActive).toHaveBeenCalledWith("tenant_A");
+      expect(mockLimits.assertCanAddMember).toHaveBeenCalledWith("tenant_A", 4);
+    });
+
+    // Checked before the provider call so an over-limit invite never emails
+    // someone an invitation they could not act on.
+    it("sends no invitation when the member limit is reached", async () => {
+      const limitError = new ForbiddenException({
+        code: "PLAN_LIMIT_EXCEEDED",
+        message: "Your plan allows up to 2 members.",
+      });
+      (mockLimits.assertCanAddMember as jest.Mock).mockRejectedValueOnce(
+        limitError,
+      );
+
+      await expect(useCase.execute(validInput)).rejects.toBe(limitError);
+      expect(
+        mockIdentityProvider.sendOrganizationInvitation,
+      ).not.toHaveBeenCalled();
+      expect(mockInvitations.create).not.toHaveBeenCalled();
+    });
   });
 });

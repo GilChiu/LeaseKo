@@ -44,6 +44,7 @@ describe('GetUnitByIdUseCase', () => {
   const mockRepo: jest.Mocked<UnitRepository> = {
     create: jest.fn(),
     findManyByProperty: jest.fn(),
+    countByTenant: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
   };

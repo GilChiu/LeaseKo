@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingModule } from '../billing/billing.module';
 import { PropertiesModule } from '../properties/properties.module';
 import { UNIT_REPOSITORY } from './application/repositories/unit.repository';
 import { CreateUnitUseCase } from './application/use-cases/create-unit.use-case';
@@ -27,7 +28,7 @@ import { UnitsController } from './presentation/units.controller';
  * - Controllers in this module MUST NOT inject PrismaService or PrismaUnitRepository.
  */
 @Module({
-  imports: [PropertiesModule],
+  imports: [PropertiesModule, BillingModule],
   controllers: [UnitsController, UnitController],
   providers: [
     {

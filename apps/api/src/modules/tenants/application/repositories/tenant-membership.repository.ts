@@ -158,4 +158,10 @@ export interface TenantMembershipRepository {
    * Used to stop the last OWNER from being removed.
    */
   countActiveByRole(tenantId: string, role: OrganizationRole): Promise<number>;
+
+  /**
+   * Count all of the tenant's ACTIVE members, regardless of role.
+   * Used for subscription plan-limit checks before adding a member.
+   */
+  countActive(tenantId: string): Promise<number>;
 }

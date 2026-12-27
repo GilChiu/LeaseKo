@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   CreateUnitUseCase,
   CreateUnitUseCaseInput,
@@ -7,6 +11,7 @@ import {
   UNIT_REPOSITORY,
   UnitRepository,
 } from '../repositories/unit.repository';
+import { SubscriptionLimitService } from '../../../billing/application/services/subscription-limit.service';
 import {
   PROPERTY_REPOSITORY,
   PropertyRepository,
@@ -95,20 +100,27 @@ describe('CreateUnitUseCase', () => {
     findById: jest.fn(),
     update: jest.fn(),
     softDelete: jest.fn(),
+    countByTenant: jest.fn(),
   };
 
   const mockUnitRepo: jest.Mocked<UnitRepository> = {
     create: jest.fn(),
     findManyByProperty: jest.fn(),
+    countByTenant: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
   };
+
+  const mockLimits = {
+    assertCanAddUnit: jest.fn(),
+  } as unknown as SubscriptionLimitService;
 
   let useCase: CreateUnitUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreateUnitUseCase(mockUnitRepo, mockPropertyRepo);
+    mockUnitRepo.countByTenant.mockResolvedValue(0);
+    useCase = new CreateUnitUseCase(mockUnitRepo, mockPropertyRepo, mockLimits);
   });
 
   // ── US1: Successful unit creation ────────────────────────────────────────
@@ -294,6 +306,37 @@ describe('CreateUnitUseCase', () => {
         NotFoundException,
       );
 
+      expect(mockUnitRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('subscription plan limits', () => {
+    it("counts the property owner's units, not the caller-supplied tenant", async () => {
+      mockPropertyRepo.findById.mockResolvedValueOnce(mockProperty);
+      mockUnitRepo.countByTenant.mockResolvedValueOnce(7);
+
+      await useCase.execute(validInput);
+
+      expect(mockUnitRepo.countByTenant).toHaveBeenCalledWith(
+        mockProperty.tenantId,
+      );
+      expect(mockLimits.assertCanAddUnit).toHaveBeenCalledWith(
+        mockProperty.tenantId,
+        7,
+      );
+    });
+
+    it('does not create the unit when the plan limit is reached', async () => {
+      mockPropertyRepo.findById.mockResolvedValueOnce(mockProperty);
+      const limitError = new ForbiddenException({
+        code: 'PLAN_LIMIT_EXCEEDED',
+        message: 'Your plan allows up to 5 units.',
+      });
+      (mockLimits.assertCanAddUnit as jest.Mock).mockRejectedValueOnce(
+        limitError,
+      );
+
+      await expect(useCase.execute(validInput)).rejects.toBe(limitError);
       expect(mockUnitRepo.create).not.toHaveBeenCalled();
     });
   });

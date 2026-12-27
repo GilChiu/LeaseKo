@@ -1,8 +1,11 @@
-import { Queue } from 'bullmq';
-import { LeaseReminderScheduler } from './lease-reminder.scheduler';
+import { EnqueueLeaseRemindersUseCase } from './enqueue-lease-reminders.use-case';
 import { LeaseRepository } from '../../../leases/application/repositories/lease.repository';
 import { Lease } from '../../../leases/domain/entities/lease.entity';
-import { NOTIFICATION_JOBS } from '../../../../queues/bullmq/bullmq.module';
+import {
+  NOTIFICATIONS_QUEUE,
+  NOTIFICATION_JOBS,
+} from '../../../../common/jobs/job-names';
+import { JobQueue } from '../../../../common/jobs/job-queue.port';
 
 const lease = (id: string, tenantId: string): Lease => ({
   id,
@@ -21,17 +24,17 @@ const lease = (id: string, tenantId: string): Lease => ({
   updatedAt: new Date(),
 });
 
-describe('LeaseReminderScheduler', () => {
+describe('EnqueueLeaseRemindersUseCase', () => {
   const leases = {
     findActiveExpiringBefore: jest.fn(),
   } as unknown as LeaseRepository;
-  const queue = { add: jest.fn() } as unknown as Queue;
+  const jobs: JobQueue = { enqueue: jest.fn() };
 
-  let scheduler: LeaseReminderScheduler;
+  let useCase: EnqueueLeaseRemindersUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    scheduler = new LeaseReminderScheduler(leases, queue);
+    useCase = new EnqueueLeaseRemindersUseCase(leases, jobs);
   });
 
   it('enqueues one lease-expiration job per expiring lease', async () => {
@@ -39,20 +42,20 @@ describe('LeaseReminderScheduler', () => {
       lease('lease_1', 'tenant_A'),
     ]);
 
-    await scheduler.scan();
+    await expect(useCase.execute()).resolves.toBe(1);
 
-    expect(queue.add).toHaveBeenCalledWith(NOTIFICATION_JOBS.leaseExpiration, {
-      tenantId: 'tenant_A',
-      leaseId: 'lease_1',
-      tenantContactId: 'contact_001',
-    });
+    expect(jobs.enqueue).toHaveBeenCalledWith(
+      NOTIFICATIONS_QUEUE,
+      NOTIFICATION_JOBS.leaseExpiration,
+      { tenantId: 'tenant_A', leaseId: 'lease_1', tenantContactId: 'contact_001' },
+    );
   });
 
   it('enqueues nothing when no leases are expiring', async () => {
     (leases.findActiveExpiringBefore as jest.Mock).mockResolvedValue([]);
 
-    await scheduler.scan();
+    await expect(useCase.execute()).resolves.toBe(0);
 
-    expect(queue.add).not.toHaveBeenCalled();
+    expect(jobs.enqueue).not.toHaveBeenCalled();
   });
 });

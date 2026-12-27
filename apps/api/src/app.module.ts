@@ -6,6 +6,7 @@ import { redisConfig } from "./common/config/redis.config";
 import { clerkConfig } from "./common/config/clerk.config";
 import { storageConfig } from "./common/config/storage.config";
 import { emailConfig } from "./common/config/email.config";
+import { stripeConfig } from "./common/config/stripe.config";
 import { validationSchema } from "./common/config/validation.schema";
 import { HealthModule } from "./modules/health/health.module";
 import { SystemModule } from "./modules/system/system.module";
@@ -30,6 +31,7 @@ import { DocumentsModule } from "./modules/documents/documents.module";
 import { EmailModule } from "./modules/email/email.module";
 import { NotificationsModule } from "./modules/notifications/notifications.module";
 import { ReportsModule } from "./modules/reports/reports.module";
+import { BillingModule } from "./modules/billing/billing.module";
 
 @Module({
   imports: [
@@ -42,6 +44,7 @@ import { ReportsModule } from "./modules/reports/reports.module";
         clerkConfig,
         storageConfig,
         emailConfig,
+        stripeConfig,
       ],
       validationSchema,
       validationOptions: {
@@ -72,6 +75,7 @@ import { ReportsModule } from "./modules/reports/reports.module";
     NotificationsModule,
     ReportsModule,
     TenantPortalModule,
+    BillingModule,
   ],
 })
 export class AppModule {}

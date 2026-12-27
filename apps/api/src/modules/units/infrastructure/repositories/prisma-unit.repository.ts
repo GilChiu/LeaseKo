@@ -80,6 +80,11 @@ export class PrismaUnitRepository implements UnitRepository {
     return { items: records.map((r) => this.toEntity(r)), total };
   }
 
+  async countByTenant(tenantId: string): Promise<number> {
+    // Units have no deletedAt column, so no soft-delete filter applies.
+    return this.prisma.unit.count({ where: { tenantId } });
+  }
+
   async findById(id: string, tenantId: string): Promise<Unit | null> {
     const record = await this.prisma.unit.findFirst({
       where: { id, tenantId },

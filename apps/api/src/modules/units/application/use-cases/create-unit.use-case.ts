@@ -7,6 +7,7 @@ import {
   PROPERTY_REPOSITORY,
   PropertyRepository,
 } from '../../../properties/application/repositories/property.repository';
+import { SubscriptionLimitService } from '../../../billing/application/services/subscription-limit.service';
 import { Unit } from '../../domain/entities/unit.entity';
 
 export interface CreateUnitUseCaseInput {
@@ -42,6 +43,7 @@ export class CreateUnitUseCase {
     private readonly units: UnitRepository,
     @Inject(PROPERTY_REPOSITORY)
     private readonly properties: PropertyRepository,
+    private readonly limits: SubscriptionLimitService,
   ) {}
 
   async execute(input: CreateUnitUseCaseInput): Promise<Unit> {
@@ -52,6 +54,10 @@ export class CreateUnitUseCase {
     if (!property) {
       throw new NotFoundException('Property not found.');
     }
+
+    // Scoped by property.tenantId for the same reason the unit is (FR-007).
+    const currentCount = await this.units.countByTenant(property.tenantId);
+    await this.limits.assertCanAddUnit(property.tenantId, currentCount);
 
     return this.units.create({
       tenantId: property.tenantId,

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
-import { NOTIFICATIONS_QUEUE } from '../../queues/bullmq/bullmq.module';
+import { NOTIFICATIONS_QUEUE } from '../../common/jobs/job-names';
 import { ContactsModule } from '../contacts/contacts.module';
 import { InvoicesModule } from '../invoices/invoices.module';
 import { LeasesModule } from '../leases/leases.module';
@@ -9,8 +9,9 @@ import { NOTIFICATION_REPOSITORY } from './application/repositories/notification
 import { PrismaNotificationRepository } from './infrastructure/repositories/prisma-notification.repository';
 import { NotificationService } from './application/notification.service';
 import { NotificationsProcessor } from './infrastructure/notifications.processor';
-import { InvoiceReminderScheduler } from './application/schedulers/invoice-reminder.scheduler';
-import { LeaseReminderScheduler } from './application/schedulers/lease-reminder.scheduler';
+import { EnqueueInvoiceRemindersUseCase } from './application/use-cases/enqueue-invoice-reminders.use-case';
+import { EnqueueLeaseRemindersUseCase } from './application/use-cases/enqueue-lease-reminders.use-case';
+import { ReminderCronTrigger } from './infrastructure/reminder-cron.trigger';
 import { ListNotificationsUseCase } from './application/use-cases/list-notifications.use-case';
 import { NotificationsController } from './presentation/notifications.controller';
 
@@ -30,8 +31,9 @@ import { NotificationsController } from './presentation/notifications.controller
     },
     NotificationService,
     NotificationsProcessor,
-    InvoiceReminderScheduler,
-    LeaseReminderScheduler,
+    EnqueueInvoiceRemindersUseCase,
+    EnqueueLeaseRemindersUseCase,
+    ReminderCronTrigger,
     ListNotificationsUseCase,
   ],
   exports: [NOTIFICATION_REPOSITORY],

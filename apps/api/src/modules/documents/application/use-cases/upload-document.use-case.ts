@@ -13,6 +13,7 @@ import {
   DOCUMENT_REPOSITORY,
   DocumentRepository,
 } from '../repositories/document.repository';
+import { SubscriptionLimitService } from '../../../billing/application/services/subscription-limit.service';
 import { Document } from '../../domain/entities/document.entity';
 
 export interface UploadDocumentUseCaseInput {
@@ -39,6 +40,7 @@ export class UploadDocumentUseCase {
     private readonly documents: DocumentRepository,
     @Inject(STORAGE_SERVICE)
     private readonly storage: StorageService,
+    private readonly limits: SubscriptionLimitService,
   ) {}
 
   async execute(input: UploadDocumentUseCaseInput): Promise<Document> {
@@ -46,6 +48,15 @@ export class UploadDocumentUseCase {
     if (!lease) {
       throw new NotFoundException('Lease not found.');
     }
+
+    // Checked before the storage write, for the same reason the lease is:
+    // a rejected upload must not leave an orphan blob behind.
+    const currentBytes = await this.documents.sumSizeByTenant(input.tenantId);
+    await this.limits.assertCanUploadDocument(
+      input.tenantId,
+      currentBytes,
+      input.size,
+    );
 
     const storageKey = `documents/${randomUUID()}${extname(input.fileName)}`;
     await this.storage.save(storageKey, input.buffer);

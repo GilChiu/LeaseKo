@@ -1,31 +1,28 @@
-import { Module } from "@nestjs/common";
+import { Global, Module } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BullModule } from "@nestjs/bullmq";
 import { ScheduleModule } from "@nestjs/schedule";
 import type { RedisConfig } from "../../common/config/redis.config";
-
-/** The queue used for all outbound notification jobs (Epic 26). */
-export const NOTIFICATIONS_QUEUE = "notifications";
-
-/** Job names on the notifications queue (shared by producers + the processor). */
-export const NOTIFICATION_JOBS = {
-  invoiceReminder: "invoice-reminder",
-  maintenanceUpdate: "maintenance-update",
-  leaseExpiration: "lease-expiration",
-} as const;
+import { BILLING_QUEUE, NOTIFICATIONS_QUEUE } from "../../common/jobs/job-names";
+import { JOB_QUEUE } from "../../common/jobs/job-queue.port";
+import { BullMqJobQueue } from "./bullmq-job-queue";
 
 /**
- * QueuesModule — wires the shared BullMQ connection (from REDIS_URL) and the
- * in-process cron scheduler.
+ * QueuesModule — wires the shared BullMQ connection (from REDIS_URL), the
+ * in-process cron scheduler, and the global JOB_QUEUE port.
  *
- * Architecture rules (NON-NEGOTIABLE per constitution):
- * - Every BullMQ job payload MUST include `tenantId`.
+ * Global (mirrors StorageModule): any use case can inject JOB_QUEUE without an
+ * explicit import. Queue/job names live in common/jobs/job-names.ts.
+ *
+ * Architecture rules (NON-NEGOTIABLE per constitution IX):
+ * - Application code enqueues via JOB_QUEUE, never via BullMQ directly.
+ * - Every job payload MUST include `tenantId`.
  * - All jobs MUST be idempotent.
- * - Heavy/non-critical operations MUST be offloaded to queues, not handled inline.
  *
  * BullMQ connects lazily, so the app still boots when Redis is unavailable;
  * queue operations fail until Redis is up (`pnpm db:up`).
  */
+@Global()
 @Module({
   imports: [
     ScheduleModule.forRoot(),
@@ -44,7 +41,12 @@ export const NOTIFICATION_JOBS = {
         };
       },
     }),
+    BullModule.registerQueue(
+      { name: NOTIFICATIONS_QUEUE },
+      { name: BILLING_QUEUE },
+    ),
   ],
-  exports: [BullModule],
+  providers: [{ provide: JOB_QUEUE, useClass: BullMqJobQueue }],
+  exports: [BullModule, JOB_QUEUE],
 })
 export class QueuesModule {}

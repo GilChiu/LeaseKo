@@ -174,4 +174,10 @@ export class PrismaTenantMembershipRepository
       where: { tenantId, role, status: "ACTIVE" },
     });
   }
+
+  async countActive(tenantId: string): Promise<number> {
+    return this.prisma.tenantMembership.count({
+      where: { tenantId, status: "ACTIVE" },
+    });
+  }
 }

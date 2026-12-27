@@ -82,6 +82,15 @@ export class PrismaPropertyRepository implements PropertyRepository {
     return { items: records.map((r) => this.toEntity(r)), total };
   }
 
+  async countByTenant(tenantId: string): Promise<number> {
+    return this.prisma.property.count({
+      where: {
+        ...tenantFilter(tenantId),
+        deletedAt: null,
+      },
+    });
+  }
+
   async findById(id: string, tenantId: string): Promise<Property | null> {
     const record = await this.prisma.property.findFirst({
       where: {

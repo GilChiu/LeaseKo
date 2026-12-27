@@ -15,6 +15,11 @@ import {
   TenantRepository,
 } from "../../../tenants/application/repositories/tenant.repository";
 import {
+  TENANT_MEMBERSHIP_REPOSITORY,
+  TenantMembershipRepository,
+} from "../../../tenants/application/repositories/tenant-membership.repository";
+import { SubscriptionLimitService } from "../../../billing/application/services/subscription-limit.service";
+import {
   INVITATION_TTL_DAYS,
   OrganizationInvitation,
 } from "../../domain/entities/organization-invitation.entity";
@@ -56,6 +61,9 @@ export class InviteOrganizationMemberUseCase {
     private readonly invitations: OrganizationInvitationRepository,
     @Inject(IDENTITY_PROVIDER_GATEWAY)
     private readonly identityProvider: IdentityProviderGateway,
+    @Inject(TENANT_MEMBERSHIP_REPOSITORY)
+    private readonly memberships: TenantMembershipRepository,
+    private readonly limits: SubscriptionLimitService,
   ) {}
 
   async execute(input: {
@@ -88,6 +96,11 @@ export class InviteOrganizationMemberUseCase {
     if (!tenant) {
       throw new NotFoundException("Organization not found.");
     }
+
+    // Checked before contacting the identity provider, so an over-limit invite
+    // never sends an email the recipient could not act on.
+    const activeMembers = await this.memberships.countActive(input.tenantId);
+    await this.limits.assertCanAddMember(input.tenantId, activeMembers);
 
     let sent: { id: string };
     try {

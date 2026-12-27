@@ -6,7 +6,7 @@ import { MaintenanceRequestRepository } from '../../maintenance/application/repo
 import { TenantContactRepository } from '../../contacts/application/repositories/tenant-contact.repository';
 import { NotificationRepository } from '../application/repositories/notification.repository';
 import { NotificationService } from '../application/notification.service';
-import { NOTIFICATION_JOBS } from '../../../queues/bullmq/bullmq.module';
+import { NOTIFICATION_JOBS } from '../../../common/jobs/job-names';
 
 const contact = {
   id: 'contact_001',

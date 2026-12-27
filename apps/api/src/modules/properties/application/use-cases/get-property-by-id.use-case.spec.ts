@@ -50,6 +50,7 @@ describe('GetPropertyByIdUseCase', () => {
     findById: jest.fn(),
     update: jest.fn(),
     softDelete: jest.fn(),
+    countByTenant: jest.fn(),
   };
 
   let useCase: GetPropertyByIdUseCase;

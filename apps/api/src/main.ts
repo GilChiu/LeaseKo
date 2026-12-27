@@ -8,7 +8,10 @@ import { GlobalExceptionFilter } from "./common/filters/global-exception.filter"
 import type { AppConfig } from "./common/config/app.config";
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // rawBody keeps the unparsed request buffer on req.rawBody. Stripe verifies
+  // its webhook signature against the exact bytes sent, so the parsed JSON body
+  // is not sufficient — see BillingWebhookController.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   const configService = app.get(ConfigService);
   const { port, frontendUrl, nodeEnv } =
@@ -51,6 +54,10 @@ async function bootstrap(): Promise<void> {
         "Notification history and automated invoice/lease/maintenance reminders",
       )
       .addTag("Reports", "Downloadable CSV and PDF report exports")
+      .addTag(
+        "Billing",
+        "Subscription checkout and Stripe webhook synchronization",
+      )
       .build();
     const document = SwaggerModule.createDocument(app, config, {
       ignoreGlobalPrefix: true,

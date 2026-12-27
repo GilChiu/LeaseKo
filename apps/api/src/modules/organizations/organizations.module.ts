@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { BillingModule } from "../billing/billing.module";
 import { TenantsModule } from "../tenants/tenants.module";
 import { UsersModule } from "../users/users.module";
 import { IDENTITY_PROVIDER_GATEWAY } from "./application/gateways/identity-provider.gateway";
@@ -29,7 +30,7 @@ import { OrganizationsController } from "./presentation/organizations.controller
  * - Controllers MUST NOT inject PrismaService or a repository implementation.
  */
 @Module({
-  imports: [TenantsModule, UsersModule],
+  imports: [TenantsModule, UsersModule, BillingModule],
   controllers: [OrganizationsController, OrganizationSyncController],
   providers: [
     {

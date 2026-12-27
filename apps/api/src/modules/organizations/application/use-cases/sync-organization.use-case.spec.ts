@@ -85,6 +85,7 @@ describe("SyncOrganizationUseCase", () => {
     findTenantUsers: jest.fn(),
     findActiveMembersWithUser: jest.fn(),
     countActiveByRole: jest.fn(),
+    countActive: jest.fn(),
   };
 
   const mockInvitations: OrganizationInvitationRepository = {

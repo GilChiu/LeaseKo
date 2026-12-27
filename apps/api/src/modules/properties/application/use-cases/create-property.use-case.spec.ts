@@ -1,3 +1,4 @@
+import { ForbiddenException } from "@nestjs/common";
 import { CreatePropertyUseCase } from "./create-property.use-case";
 import {
   PROPERTY_REPOSITORY,
@@ -5,6 +6,7 @@ import {
 } from "../repositories/property.repository";
 import { CreatePropertyInput } from "../types/property-repository.types";
 import { Property } from "../../domain/entities/property.entity";
+import { SubscriptionLimitService } from "../../../billing/application/services/subscription-limit.service";
 
 /**
  * Unit tests for CreatePropertyUseCase.
@@ -68,13 +70,19 @@ describe("CreatePropertyUseCase", () => {
     findById: jest.fn(),
     update: jest.fn(),
     softDelete: jest.fn(),
+    countByTenant: jest.fn(),
   };
+
+  const mockLimits = {
+    assertCanAddProperty: jest.fn(),
+  } as unknown as SubscriptionLimitService;
 
   let useCase: CreatePropertyUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new CreatePropertyUseCase(mockRepo);
+    (mockRepo.countByTenant as jest.Mock).mockResolvedValue(0);
+    useCase = new CreatePropertyUseCase(mockRepo, mockLimits);
   });
 
   describe("execute", () => {
@@ -137,6 +145,34 @@ describe("CreatePropertyUseCase", () => {
       (mockRepo.create as jest.Mock).mockRejectedValueOnce(repositoryError);
 
       await expect(useCase.execute(mockInput)).rejects.toBe(repositoryError);
+    });
+  });
+
+  describe("subscription plan limits", () => {
+    it("checks the tenant's current property count against its plan", async () => {
+      (mockRepo.create as jest.Mock).mockResolvedValueOnce(mockProperty);
+      (mockRepo.countByTenant as jest.Mock).mockResolvedValueOnce(3);
+
+      await useCase.execute(mockInput);
+
+      expect(mockRepo.countByTenant).toHaveBeenCalledWith(mockInput.tenantId);
+      expect(mockLimits.assertCanAddProperty).toHaveBeenCalledWith(
+        mockInput.tenantId,
+        3,
+      );
+    });
+
+    it("does not create the property when the plan limit is reached", async () => {
+      const limitError = new ForbiddenException({
+        code: "PLAN_LIMIT_EXCEEDED",
+        message: "Your plan allows up to 1 properties.",
+      });
+      (mockLimits.assertCanAddProperty as jest.Mock).mockRejectedValueOnce(
+        limitError,
+      );
+
+      await expect(useCase.execute(mockInput)).rejects.toBe(limitError);
+      expect(mockRepo.create).not.toHaveBeenCalled();
     });
   });
 });

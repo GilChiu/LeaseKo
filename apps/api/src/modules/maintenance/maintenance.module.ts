@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { BullModule } from '@nestjs/bullmq';
-import { NOTIFICATIONS_QUEUE } from '../../queues/bullmq/bullmq.module';
 import { MAINTENANCE_REQUEST_REPOSITORY } from './application/repositories/maintenance-request.repository';
 import { PrismaMaintenanceRequestRepository } from './infrastructure/repositories/prisma-maintenance-request.repository';
 import { CreateMaintenanceRequestUseCase } from './application/use-cases/create-maintenance-request.use-case';
@@ -9,7 +7,6 @@ import { ListMaintenanceRequestsUseCase } from './application/use-cases/list-mai
 import { MaintenanceRequestsController } from './presentation/maintenance-requests.controller';
 
 @Module({
-  imports: [BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE })],
   controllers: [MaintenanceRequestsController],
   providers: [
     {

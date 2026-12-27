@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingModule } from '../billing/billing.module';
 import { LeasesModule } from '../leases/leases.module';
 import { DOCUMENT_REPOSITORY } from './application/repositories/document.repository';
 import { PrismaDocumentRepository } from './infrastructure/repositories/prisma-document.repository';
@@ -9,7 +10,7 @@ import { DeleteDocumentUseCase } from './application/use-cases/delete-document.u
 import { DocumentsController } from './presentation/documents.controller';
 
 @Module({
-  imports: [LeasesModule],
+  imports: [LeasesModule, BillingModule],
   controllers: [DocumentsController],
   providers: [
     {

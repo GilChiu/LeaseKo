@@ -1,12 +1,15 @@
 import { NotFoundException } from '@nestjs/common';
-import { Queue } from 'bullmq';
 import { UpdateMaintenanceStatusUseCase } from './update-maintenance-status.use-case';
 import {
   MAINTENANCE_REQUEST_REPOSITORY,
   MaintenanceRequestRepository,
 } from '../repositories/maintenance-request.repository';
 import { MaintenanceRequest } from '../../domain/entities/maintenance-request.entity';
-import { NOTIFICATION_JOBS } from '../../../../queues/bullmq/bullmq.module';
+import {
+  NOTIFICATIONS_QUEUE,
+  NOTIFICATION_JOBS,
+} from '../../../../common/jobs/job-names';
+import { JobQueue } from '../../../../common/jobs/job-queue.port';
 
 void MAINTENANCE_REQUEST_REPOSITORY;
 
@@ -35,13 +38,13 @@ describe('UpdateMaintenanceStatusUseCase', () => {
     countActiveByUnit: jest.fn(),
   };
 
-  const mockQueue = { add: jest.fn() } as unknown as Queue;
+  const mockJobs: JobQueue = { enqueue: jest.fn() };
 
   let useCase: UpdateMaintenanceStatusUseCase;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    useCase = new UpdateMaintenanceStatusUseCase(mockRepo, mockQueue);
+    useCase = new UpdateMaintenanceStatusUseCase(mockRepo, mockJobs);
   });
 
   it('should return the updated maintenance request', async () => {
@@ -133,7 +136,8 @@ describe('UpdateMaintenanceStatusUseCase', () => {
       status: 'IN_PROGRESS',
     });
 
-    expect(mockQueue.add).toHaveBeenCalledWith(
+    expect(mockJobs.enqueue).toHaveBeenCalledWith(
+      NOTIFICATIONS_QUEUE,
       NOTIFICATION_JOBS.maintenanceUpdate,
       {
         tenantId: 'tenant_A',
@@ -146,7 +150,7 @@ describe('UpdateMaintenanceStatusUseCase', () => {
 
   it('still succeeds when enqueue fails (best-effort notification)', async () => {
     (mockRepo.updateStatus as jest.Mock).mockResolvedValue(baseRequest);
-    (mockQueue.add as jest.Mock).mockRejectedValue(new Error('redis down'));
+    (mockJobs.enqueue as jest.Mock).mockRejectedValue(new Error('redis down'));
 
     const result = await useCase.execute({
       id: 'mr_001',

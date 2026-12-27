@@ -181,25 +181,29 @@ As an organization owner, I want to assign roles to users.
 
 # 🔵 EPIC 32: Subscription & Billing
 
-## User Story 32.1
+**Scope note**: 32.1–32.3 and 32.5 are complete (backend). **32.4 is deferred** — it is the only story with Next.js UI tasks, and Epics 30–31 likewise shipped API-first.
+
+## User Story 32.1 ✅
 
 As an organization owner, I want to choose a subscription plan so that I can use LeaseKo according to my needs.
 
+**Completed**: 2026-08-30 | lint ✅ typecheck ✅ build ✅ unit tests ✅ (new `billing` module). Migration deferred — schema edited directly, consistent with every epic since 17.
+
 ### Tasks
 
-- [ ] Define subscription Prisma model
-- [ ] Define subscription status enum
-- [ ] Define plan model/configuration
-- [ ] Add tenantId relation
-- [ ] Add Stripe customer ID
-- [ ] Add Stripe subscription ID
-- [ ] Create Prisma migration
-- [ ] Define subscription domain entity
-- [ ] Define repository interface
-- [ ] Implement Prisma subscription repository
-- [ ] Configure Stripe environment variables
-- [ ] Create Stripe service abstraction
-- [ ] Add unit tests
+- [x] Define subscription Prisma model (`Subscription`, unique on `tenantId`)
+- [x] Define subscription status enum (`SubscriptionStatus`, mirrored as a domain string union so no layer outside infrastructure imports `@prisma/client`)
+- [x] Define plan model/configuration (`PlanTier` + static `PLAN_LIMITS`, same shape as Epic 31's `ROLE_PERMISSIONS`)
+- [x] Add tenantId relation (1:1, `onDelete: Cascade`)
+- [x] Add Stripe customer ID
+- [x] Add Stripe subscription ID
+- [ ] Create Prisma migration — **deferred**: no DB running, and the migration history has been drifted since Epic 17 (see Notes)
+- [x] Define subscription domain entity
+- [x] Define repository interface (`SUBSCRIPTION_REPOSITORY`, plus `STRIPE_WEBHOOK_EVENT_REPOSITORY` for idempotency)
+- [x] Implement Prisma subscription repository
+- [x] Configure Stripe environment variables (`stripe.config.ts` + Joi validation + `.env.example`)
+- [x] Create Stripe service abstraction (`PAYMENT_GATEWAY` port + `StripePaymentGateway`, the only file importing the Stripe SDK)
+- [x] Add unit tests
 
 ### SubscriptionStatus
 
@@ -209,38 +213,80 @@ As an organization owner, I want to choose a subscription plan so that I can use
 - CANCELED
 - INCOMPLETE
 
+### Notes
+
+- **Action required before the API will start**: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_GROWTH`, and `STRIPE_PRICE_PRO` are Joi-`required` (same treatment as `CLERK_SECRET_KEY`), so `.env` must define them or boot fails at startup validation.
+- Plan tiers are FREE / STARTER / GROWTH / PRO. **FREE is the fallback for any tenant with no subscription row** and is not purchasable. Limits are ordinary config in `plan.entity.ts` — adjust the numbers there, nothing else changes.
+- `PAST_DUE` intentionally retains paid limits as a grace period; `CANCELED`/`INCOMPLETE` fall back to FREE.
+- Prisma migration drift is pre-existing and wider than this epic: no migration folder has been added since Epic 17's `create_invoices`, so `Payment`, `MaintenanceRequest`, `TenantUser`, `Document`, `Notification`, and `OrganizationInvitation` are also unmigrated. The first `prisma migrate dev` against a live DB will need to capture all of it at once.
+
 ---
 
-## User Story 32.2
+## User Story 32.2 ✅
 
 As an organization owner, I want to subscribe to a plan.
 
+**Completed**: 2026-08-30 | lint ✅ typecheck ✅ build ✅ unit tests ✅
+
 ### Tasks
 
-- [ ] Create CreateCheckoutSession use case
-- [ ] Create POST /billing/checkout endpoint
-- [ ] Create Stripe Checkout integration
-- [ ] Add success URL handling
-- [ ] Add cancel URL handling
-- [ ] Add Swagger documentation
-- [ ] Add tests
+- [x] Create CreateCheckoutSession use case
+- [x] Create POST /billing/checkout endpoint (`@RequiresOrgRole("OWNER")`)
+- [x] Create Stripe Checkout integration
+- [x] Add success URL handling
+- [x] Add cancel URL handling
+- [x] Add Swagger documentation
+- [x] Add tests
+
+### Notes
+
+- Checkout is **OWNER-only**, deliberately stricter than the OWNER+ADMIN rule used for member administration, because it commits the organization to a recurring charge. First single-role use of `@RequiresOrgRole` — no decorator/guard change was needed.
+- Nothing is persisted at checkout time: no Stripe Customer and no local row are pre-created. `client_reference_id` carries the tenantId through Stripe, and the webhook writes the first `Subscription`. An abandoned checkout therefore leaves no orphaned state.
+- Success/cancel URLs are derived server-side from `FRONTEND_URL`. They are deliberately **not** accepted from the request body — a client-supplied redirect on a payment flow is an open-redirect vector.
 
 ---
 
-## User Story 32.3
+## User Story 32.3 ✅
 
 As an organization owner, I want my subscription status synchronized with Stripe.
 
+**Completed**: 2026-08-30 | lint ✅ typecheck ✅ build ✅ unit tests ✅
+
 ### Tasks
 
-- [ ] Create Stripe webhook endpoint
-- [ ] Verify webhook signatures
-- [ ] Handle checkout.session.completed
-- [ ] Handle customer.subscription.created
-- [ ] Handle customer.subscription.updated
-- [ ] Handle customer.subscription.deleted
-- [ ] Update local subscription state
-- [ ] Implement webhook idempotency
+- [x] Create Stripe webhook endpoint (`POST /billing/webhook`, `@Public()`)
+- [x] Verify webhook signatures
+- [x] Handle checkout.session.completed
+- [x] Handle customer.subscription.created
+- [x] Handle customer.subscription.updated
+- [x] Handle customer.subscription.deleted
+- [x] Update local subscription state
+- [x] Implement webhook idempotency (`StripeWebhookEvent` ledger keyed on `stripeEventId`)
+- [x] Add tests
+
+### Notes
+
+- `main.ts` now bootstraps with `rawBody: true`: Stripe signs the exact request bytes, so the parsed JSON body cannot reproduce the signature.
+- An invalid signature is translated to **400**, not left to surface as a 500. The global exception filter maps unhandled errors to 500, and Stripe retries 5xx indefinitely against a payload that can never become valid.
+- Signature verification is synchronous; the database write is queued to a new `billing` BullMQ queue and applied by `BillingWebhookProcessor`, so the 200 never waits on DB or extra Stripe round-trips (constitution: Async Processing).
+- Events for an unrecognized Stripe customer are acknowledged and skipped rather than errored, for the same retry-loop reason.
+
+---
+
+## User Story 32.4 (DEFERRED)
+
+As an organization owner, I want to manage my subscription.
+
+**Deferred**: contains the epic's only frontend tasks (subscription UI, billing status UI). The backend groundwork it needs — `SubscriptionRepository.findByTenantId` and the local subscription mirror — already exists.
+
+### Tasks
+
+- [ ] Create GetSubscription use case
+- [ ] Create GET /billing/subscription endpoint
+- [ ] Create Stripe customer portal session
+- [ ] Create POST /billing/portal endpoint
+- [ ] Add subscription UI
+- [ ] Add billing status UI
 - [ ] Add tests
 
 ### Acceptance Criteria
@@ -268,26 +314,35 @@ As an organization owner, I want to manage my subscription.
 
 ---
 
-## User Story 32.5
+## User Story 32.5 ✅
 
 As a system, I want subscription limits enforced.
 
+**Completed**: 2026-08-30 | lint ✅ typecheck ✅ build ✅ unit tests ✅
+
 ### Tasks
 
-- [ ] Define plan limits
-- [ ] Create subscription feature guard
-- [ ] Define property limits
-- [ ] Define unit limits
-- [ ] Define user limits
-- [ ] Define storage limits
-- [ ] Add limit validation service
-- [ ] Add tests
+- [x] Define plan limits (`PLAN_LIMITS` in `billing/domain/entities/plan.entity.ts`)
+- [x] Create subscription feature guard — implemented as a **service, not a NestJS guard** (see Notes)
+- [x] Define property limits
+- [x] Define unit limits
+- [x] Define user limits
+- [x] Define storage limits
+- [x] Add limit validation service (`SubscriptionLimitService`)
+- [x] Add tests
 
 ### Acceptance Criteria
 
 - Limits are enforced server-side
 - Users cannot bypass limits through API requests
 - Existing data remains accessible when a plan becomes restricted
+
+### Notes
+
+- Enforced in the use cases (`CreateProperty`, `CreateUnit`, `InviteOrganizationMember`, `UploadDocument`), not in a `CanActivate` guard. The codebase has no precedent for guards running business rules — the closest analog, last-owner protection in `RemoveOrganizationMemberUseCase`, is a plain use-case check — and a guard cannot cleanly express per-resource counted state. Checks run before the side effect, so an over-limit invite sends no email and an over-limit upload writes no blob.
+- **Dependency direction**: `SubscriptionLimitService` takes the current usage as an argument instead of querying the property/unit/membership/document repositories itself. Had it queried them, `BillingModule` would have to import those four modules while they import it — a genuine circular dependency. Inverting it keeps the graph acyclic (`{Properties,Units,Organizations,Documents} → Billing → Tenants`, and `TenantsModule` imports nothing).
+- New count/aggregate methods added for this: `PropertyRepository.countByTenant`, `UnitRepository.countByTenant` (tenant-wide, unlike the existing property-scoped reads), `TenantMembershipRepository.countActive`, and `DocumentRepository.sumSizeByTenant`.
+- Limits gate **new** records only — nothing reads or deletes existing data, so a downgrade never makes stored records inaccessible.
 
 ---
 
@@ -570,11 +625,11 @@ As a developer, I want critical business logic tested.
 - [x] Organization administration implemented (Epic 30)
 - [x] User invitations implemented (Epic 30)
 - [x] Roles and permissions implemented (Epic 31)
-- [ ] Subscription plans implemented
-- [ ] Stripe Checkout implemented
-- [ ] Stripe webhook synchronization implemented
-- [ ] Subscription management implemented
-- [ ] Subscription limits enforced
+- [x] Subscription plans implemented (Epic 32.1)
+- [x] Stripe Checkout implemented (Epic 32.2)
+- [x] Stripe webhook synchronization implemented (Epic 32.3)
+- [ ] Subscription management implemented — deferred with Epic 32.4 (frontend)
+- [x] Subscription limits enforced (Epic 32.5)
 - [ ] Audit logging implemented
 - [ ] Audit log viewer implemented
 - [ ] Organization settings implemented
